@@ -1,0 +1,88 @@
+name: Atlas WebGL Test
+on:
+  push:
+    branches: [atlas-testing]
+permissions:
+  contents: read
+jobs:
+  browser-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Test Atlas
+        run: |
+          mkdir -p atlas-test-results
+          python -m http.server 8765 --bind 127.0.0.1 > atlas-test-results/server.log 2>&1 &
+          python - <<'PY'
+          import json, time
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+
+          out = Path('atlas-test-results')
+          report = {'webgl': {}, 'views': []}
+          try:
+              with sync_playwright() as p:
+                  browser = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+                  probe = browser.new_page()
+                  for kind in ('webgl', 'webgl2'):
+                      report['webgl'][kind] = probe.evaluate('''kind => {
+                        const c = document.createElement('canvas');
+                        c.width = c.height = 2;
+                        const g = c.getContext(kind);
+                        if (!g) return false;
+                        g.clearColor(1,0,0,1); g.clear(g.COLOR_BUFFER_BIT);
+                        const px = new Uint8Array(4);
+                        g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);
+                        return px[0] === 255 && px[1] === 0;
+                      }''', kind)
+                  probe.close()
+                  for name, w, h in [('desktop',1440,900),('mobile',390,844)]:
+                      result = {'view':name,'errors':[],'blocked_external':[]}
+                      report['views'].append(result)
+                      ctx = browser.new_context(viewport={'width':w,'height':h}, is_mobile=name=='mobile', has_touch=name=='mobile')
+                      def guard(route):
+                          url = route.request.url
+                          if url.startswith('http://127.0.0.1:8765/'):
+                              route.continue_()
+                          else:
+                              result['blocked_external'].append(url.split('?')[0])
+                              route.abort()
+                      ctx.route('**/*', guard)
+                      ctx.add_init_script('''window.__atlasGL=[]; const original = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext=function(type,...args){const c=original.call(this,type,...args);if(c && /^webgl|^experimental-webgl/.test(type)) window.__atlasGL.push(type);return c;}''')
+                      page = ctx.new_page()
+                      page.on('pageerror', lambda e: result['errors'].append(str(e)))
+                      try:
+                          response = page.goto('http://127.0.0.1:8765/index.html', wait_until='domcontentloaded', timeout=120000)
+                          result['http_status'] = response.status if response else None
+                          page.wait_for_timeout(12000)
+                          result['atlas_contexts'] = page.evaluate('window.__atlasGL || []')
+                          result['title'] = page.title()
+                          page.screenshot(path=str(out / (name+'.png')), timeout=120000)
+                      except Exception as e:
+                          result['errors'].append(str(e))
+                      finally:
+                          ctx.close()
+                  browser.close()
+          finally:
+              (out/'report.json').write_text(json.dumps(report,indent=2))
+              print(json.dumps(report,indent=2))
+          if not all(report['webgl'].get(k) for k in ('webgl','webgl2')):
+              raise SystemExit('WebGL capability test failed')
+          if len(report['views']) != 2 or any(not v.get('atlas_contexts') or v.get('errors') or v.get('http_status') != 200 for v in report['views']):
+              raise SystemExit('Atlas startup needs inspection')
+          PY
+      - name: Save screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-test-results
+          path: atlas-test-results/
+          retention-days: 7
