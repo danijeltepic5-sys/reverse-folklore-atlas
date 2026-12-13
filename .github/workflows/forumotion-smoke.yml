@@ -2,7 +2,11 @@ name: Forumotion browser smoke
 on:
   push:
     branches: ['qa/forumotion-playwright']
+    paths: ['qa/run-live.txt']
   workflow_dispatch:
+concurrency:
+  group: forumotion-live-qa
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
