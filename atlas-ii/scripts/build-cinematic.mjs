@@ -1,7 +1,7 @@
 import {readFile,writeFile} from "node:fs/promises";
 const root=new URL("../",import.meta.url),load=path=>readFile(new URL(path,root),"utf8");
 const strip=s=>s.replace(/^import .*;\n/gm,"").replace(/^export /gm,"");
-const modules=await Promise.all(["canon","cinematic","orientation","renderer","markers","destinations"].map(name=>load("src/"+name+".mjs")));
+const modules=await Promise.all(["canon","cinematic","orientation","surface","overview","renderer","markers","destinations"].map(name=>load("src/"+name+".mjs")));
 const geo=(await load("data/legacy-geography.json")).trim(),world=(await load("data/legacy-world.json")).trim();
 const app=(await load("src/cinematic-app.mjs")).replace(/const \[GEOGRAPHY,WORLD\]=await Promise\.all\([^\n]+\);/,()=>`const GEOGRAPHY=${geo},WORLD=${world};`);
 if(app.includes("await Promise.all"))throw Error("Offline bundle data missing");
