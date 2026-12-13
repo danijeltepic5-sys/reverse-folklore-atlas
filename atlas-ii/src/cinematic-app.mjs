@@ -11,7 +11,7 @@ const palette=mesh.cells.map(c=>{const i=c.id,owner=countries.get(world.owners[i
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=x=>x*x*(3-2*x),reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 let renderer;
-try{renderer=createCanonRenderer(canvas,mesh,palette);}
+try{renderer=createCanonRenderer(canvas,mesh,palette,canon);}
 catch(error){
  const status=$("renderStatus");status.hidden=false;status.textContent="Cinematic graphics could not initialize on this device. ";
  const a=document.createElement("a");a.href="https://github.com/danijeltepic5-sys/reverse-folklore-atlas/blob/atlas-ii/atlas-ii/canon-preview.html";a.textContent="Canvas preview file";status.append(a);
