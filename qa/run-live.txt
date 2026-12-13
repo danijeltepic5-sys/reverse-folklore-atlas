@@ -1,0 +1,1 @@
+Controlled read-only connectivity and authentication check; stop on HTTP 429. 2026-12-13
