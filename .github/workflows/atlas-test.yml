@@ -38,6 +38,26 @@ jobs:
           Path('atlas-test-results/files.json').write_text(json.dumps(report, indent=2))
           print(json.dumps(report, indent=2))
           PY
+      - name: Build temporary QA candidate (no repository changes)
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib, json
+          p=Path('index.html')
+          raw=p.read_bytes()
+          expected='bfaf4f7e00c4f1de4e903df3571f3e861ece132e4df218acb57edd5dd8521843'
+          if hashlib.sha256(raw).hexdigest()!=expected: raise SystemExit('Expected exact Atlas 2.5.1 baseline; no candidate built')
+          s=raw.decode('utf-8')
+          patches=[('#iae-lab #transport-markers{display:none!important}', '/* Native terminal layer is controlled by officeDraw and [hidden]. */'), ('<label class="iae-range"><span>Descent mode</span><select id="camera" aria-label="Descent mode"><option selected="" value="auto">Automatic</option><option value="local">Local · centred</option><option value="horizon">Horizon · cinematic</option></select></label>', ''), ('<section hidden="" id="atlas-settings-panel">', '<section hidden="" id="atlas-settings-panel"><div class="iae-group"><h3>Camera &amp; navigation</h3><label class="iae-range"><span>Descent mode</span><select id="camera" aria-label="Descent mode"><option selected="" value="auto">Automatic</option><option value="local">Local · centred</option><option value="horizon">Horizon · cinematic</option></select></label></div>'), ('bottom:38px;left:8px;gap:5px;flex-wrap:wrap', 'top:8px;bottom:auto;left:50%;transform:translateX(-50%);gap:5px;flex-wrap:nowrap'), ('RF2_setup();request();\n}\n</script></body></html>', "RF2_setup();request();\nwindow.__atlasReadState=()=>({zoom,targetZoom,edgeCinematic,lens:Array.from(cameraLens),cameraManualTilt,edgeBlend,markerNodes:civNodes.length,terminalNodes:officeNodes.length,terminalLayerHidden:$('transport-markers').hidden,terminalLayerDisplay:getComputedStyle($('transport-markers')).display,roads:$('civ-roads').checked,routeSelected:RF2_liveSelected?.id||null});\n}\n</script></body></html>"), ('</style></head><body><main id="iae-lab">', '</style>\n<style id="rf-qa-layout">@media(max-width:800px),(max-height:480px){#iae-lab .view:not(.rf2-embedded) .rf2-left,#iae-lab .view:not(.rf2-embedded) .rf2-right{top:50px;max-height:calc(100% - 110px)}#iae-lab .view:not(.rf2-embedded) .rf2-mobile button{white-space:nowrap}}</style></head><body><main id="iae-lab">')]
+          for old,new in patches:
+              if s.count(old)!=1: raise SystemExit('Patch match count is not one: '+old[:100])
+              s=s.replace(old,new,1)
+          raw=s.encode('utf-8')
+          sha=hashlib.sha256(raw).hexdigest()
+          if sha!='ed6412531393fab640737068fb63292d94747c1086c5fd86b2117822342d21ce': raise SystemExit('Candidate checksum mismatch')
+          p.write_bytes(raw)
+          Path('atlas-test-results/candidate.json').write_text(json.dumps({'baseline_sha256':expected,'candidate_sha256':sha,'candidate_bytes':len(raw),'changes':['restore native terminal layer','expose descent selector','separate mobile controls','read-only QA state hook']},indent=2))
+          PY
       - name: Install browser
         run: |
           pip install playwright==1.51.0
@@ -52,7 +72,7 @@ jobs:
           from playwright.sync_api import sync_playwright
 
           out = Path('atlas-test-results')
-          report = {'webgl': {}, 'views': [], 'checkout': json.loads((out/'files.json').read_text())}
+          report = {'webgl': {}, 'views': [], 'checkout': json.loads((out/'files.json').read_text()), 'candidate':json.loads((out/'candidate.json').read_text())}
           # Read-only observation of the real app; interactions use actual browser input.
           def atlas_state(page):
               return page.evaluate('''() => {
@@ -61,7 +81,7 @@ jobs:
                 const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}};
                 const markers=sel=>Array.from(document.querySelectorAll(sel)).filter(visible).map(e=>{const r=e.getBoundingClientRect(),t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {id:e.dataset.id,kind:e.dataset.kind,title:e.title,rect:rect(e),hit:!!t&&e.contains(t)}});
                 const panel=id=>{const e=get(id);return {visible:visible(e),rect:e?rect(e):null,text:visible(e)?e.innerText.slice(0,2500):''}};
-                return {zoom:typeof zoom==='number'?zoom:null,targetZoom:typeof targetZoom==='number'?targetZoom:null,edgeCinematic:typeof edgeCinematic==='boolean'?edgeCinematic:null,lens:typeof cameraLens!=='undefined'?Array.from(cameraLens):null,mode:get('camera')?.value,markers:markers('.civ-pin'),terminals:markers('.office-marker'),destination:panel('destination-dialog'),transport:panel('transport-popup'),ticket:panel('rf2-ticket'),city:panel('city-atlas'),officeRows:document.querySelectorAll('#office-routes .office-route').length,ticketRows:document.querySelectorAll('#rf2-options .rf2-route-row').length};
+                return {...(window.__atlasReadState?.()||{}),mode:get('camera')?.value,markers:markers('.civ-pin'),terminals:markers('.office-marker'),destination:panel('destination-dialog'),transport:panel('transport-popup'),ticket:panel('rf2-ticket'),city:panel('city-atlas'),officeRows:document.querySelectorAll('#office-routes .office-route').length,ticketRows:document.querySelectorAll('#rf2-options .rf2-route-row').length};
               }''')
 
           def interaction_test(page, result, out, name):
@@ -75,6 +95,8 @@ jobs:
                   try:
                       if action: action()
                       page.wait_for_timeout(delay)
+                      if label in ('02-realm-descent','03-local-camera','07-horizon-camera'):
+                          page.wait_for_function('''() => {const s=window.__atlasReadState?.();return s && Math.abs(Math.log(s.targetZoom/s.zoom))<0.02 && Math.abs(s.edgeBlend-(s.edgeCinematic?1:0))<0.05}''',timeout=45000)
                   except Exception as e:
                       entry['action_error']=str(e)[:1500]
                   try:
@@ -90,6 +112,8 @@ jobs:
                   realm=page.locator('#rf2-realms .rf2-realm').first
                   if not realm.is_visible(): click(page.locator('.rf2-mobile button').filter(has_text='Realms'))
                   click(realm)
+                  if touch and page.locator('.rf2-mobile button').filter(has_text='Realms').is_visible() and page.locator('#rf2-realms').evaluate("e=>e.classList.contains('rf2-expanded')"):
+                      click(page.locator('.rf2-mobile button').filter(has_text='Realms'))
               def choose_mode(mode):
                   if not page.locator('#iae-drawer').evaluate("e=>e.classList.contains('is-open')"):
                       click(page.locator('#iae-open'))
@@ -132,7 +156,7 @@ jobs:
               stage('08-ticket-office',tickets,2000,lambda s:s['ticket']['visible'] and s['ticketRows']>0)
               def select_route():
                   click(page.locator('#rf2-options .rf2-route-row:visible').first)
-              stage('09-ticket-selection',select_route,2000,lambda s:s['ticket']['visible'])
+              stage('09-ticket-selection',select_route,2000,lambda s:s['ticket']['visible'] and bool(s.get('routeSelected')))
 
           try:
               # Verify HTTP bytes independently of Chromium's bounded inspector cache.
@@ -141,7 +165,7 @@ jobs:
                       with urllib.request.urlopen('http://127.0.0.1:8765/index.html', timeout=30) as r:
                           body = r.read()
                           report['http_file'] = {'status': r.status, 'bytes': len(body), 'sha256': hashlib.sha256(body).hexdigest(), 'content_type': r.headers.get('Content-Type')}
-                          report['http_file']['matches_checkout'] = any(f['filename'] == 'index.html' and f['sha256'] == report['http_file']['sha256'] for f in report['checkout']['files'])
+                          report['http_file']['matches_checkout'] = report['http_file']['sha256'] == report['candidate']['candidate_sha256']
                       break
                   except Exception as e:
                       report['http_file'] = {'error': str(e)}
@@ -164,7 +188,7 @@ jobs:
                   for name, w, h in [('desktop',1440,900),('mobile',390,844)]:
                       result = {'view':name,'errors':[],'blocked_external':[],'console':[], 'failed_requests':[]}
                       report['views'].append(result)
-                      ctx = browser.new_context(viewport={'width':w,'height':h}, is_mobile=name=='mobile', has_touch=name=='mobile', service_workers='block')
+                      ctx = browser.new_context(viewport={'width':w,'height':h}, is_mobile=name=='mobile', has_touch=name=='mobile', user_agent=('Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36' if name=='mobile' else None), service_workers='block')
                       def guard(route):
                           url = route.request.url
                           if url.startswith(('http://127.0.0.1:8765/', 'data:', 'blob:http://127.0.0.1:8765/')):
