@@ -1,4 +1,4 @@
-name: Atlas WebGL Test
+name: Atlas WebGL and Interaction Test
 on:
   push:
     branches: [atlas-testing]
@@ -8,7 +8,7 @@ permissions:
 jobs:
   browser-test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -53,6 +53,87 @@ jobs:
 
           out = Path('atlas-test-results')
           report = {'webgl': {}, 'views': [], 'checkout': json.loads((out/'files.json').read_text())}
+          # Read-only observation of the real app; interactions use actual browser input.
+          def atlas_state(page):
+              return page.evaluate('''() => {
+                const get=id=>document.getElementById(id);
+                const visible=e=>!!e&&!e.hidden&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+                const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}};
+                const markers=sel=>Array.from(document.querySelectorAll(sel)).filter(visible).map(e=>{const r=e.getBoundingClientRect(),t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {id:e.dataset.id,kind:e.dataset.kind,title:e.title,rect:rect(e),hit:!!t&&e.contains(t)}});
+                const panel=id=>{const e=get(id);return {visible:visible(e),rect:e?rect(e):null,text:visible(e)?e.innerText.slice(0,2500):''}};
+                return {zoom:typeof zoom==='number'?zoom:null,targetZoom:typeof targetZoom==='number'?targetZoom:null,edgeCinematic:typeof edgeCinematic==='boolean'?edgeCinematic:null,lens:typeof cameraLens!=='undefined'?Array.from(cameraLens):null,mode:get('camera')?.value,markers:markers('.civ-pin'),terminals:markers('.office-marker'),destination:panel('destination-dialog'),transport:panel('transport-popup'),ticket:panel('rf2-ticket'),city:panel('city-atlas'),officeRows:document.querySelectorAll('#office-routes .office-route').length,ticketRows:document.querySelectorAll('#rf2-options .rf2-route-row').length};
+              }''')
+
+          def interaction_test(page, result, out, name):
+              result['interactions']=[]
+              touch=name=='mobile'
+              def click(loc):
+                  if touch: loc.tap(timeout=10000)
+                  else: loc.click(timeout=10000)
+              def stage(label, action=None, delay=1800, check=None):
+                  entry={'stage':label}; result['interactions'].append(entry)
+                  try:
+                      if action: action()
+                      page.wait_for_timeout(delay)
+                  except Exception as e:
+                      entry['action_error']=str(e)[:1500]
+                  try:
+                      entry['state']=atlas_state(page)
+                      if check: entry['observed_expected']=bool(check(entry['state']))
+                  except Exception as e: entry['state_error']=str(e)[:1500]
+                  try:
+                      page.screenshot(path=str(out/(name+'-'+label+'.png')),timeout=60000)
+                      entry['screenshot_saved']=True
+                  except Exception as e: entry['screenshot_error']=str(e)[:1500]
+                  return entry
+              def focus_realm():
+                  realm=page.locator('#rf2-realms .rf2-realm').first
+                  if not realm.is_visible(): click(page.locator('.rf2-mobile button').filter(has_text='Realms'))
+                  click(realm)
+              def choose_mode(mode):
+                  if not page.locator('#iae-drawer').evaluate("e=>e.classList.contains('is-open')"):
+                      click(page.locator('#iae-open'))
+                  click(page.locator('#atlas-settings'))
+                  page.locator('#camera').select_option(mode,timeout=10000)
+                  click(page.locator('#iae-close'))
+              def click_marker(key, selector, kind=None):
+                  candidates=atlas_state(page)[key]
+                  candidates=[m for m in candidates if m['hit'] and (kind is None or m.get('kind')==kind)]
+                  if not candidates: raise RuntimeError('No unobstructed '+str(kind or key)+' marker in current view')
+                  # Prefer the marker nearest the center; do not force a click through overlays.
+                  v=page.viewport_size
+                  candidates.sort(key=lambda m:(m['rect']['x']+m['rect']['w']/2-v['width']/2)**2+(m['rect']['y']+m['rect']['h']/2-v['height']/2)**2)
+                  click(page.locator(selector+'[data-id="'+str(candidates[0]['id'])+'"]:visible').first)
+              def close_panels():
+                  for sel in ['#destination-dialog #destination-close','#transport-popup #office-close','#rf2-ticket .rf2-close']:
+                      l=page.locator(sel)
+                      if l.count() and l.first.is_visible(): click(l.first)
+              stage('01-overview',check=lambda s: s['zoom'] is not None)
+              stage('02-realm-descent',focus_realm,12000,lambda s:s['zoom'] is not None and s['zoom']>3)
+              stage('03-local-camera',lambda:choose_mode('local'),8000,lambda s:s['mode']=='local' and s['edgeCinematic'] is False)
+              stage('04-city-marker',lambda:click_marker('markers','.civ-pin'),2500,lambda s:s['destination']['visible'])
+              def station():
+                  close_panels()
+                  click_marker('terminals','.office-marker','station')
+              stage('05-station',station,2500,lambda s:s['transport']['visible'] and s['officeRows']>0)
+              def port():
+                  close_panels()
+                  click_marker('terminals','.office-marker','port')
+              stage('06-port',port,2500,lambda s:s['transport']['visible'] and s['officeRows']>0)
+              def horizon():
+                  close_panels()
+                  choose_mode('horizon')
+              stage('07-horizon-camera',horizon,8000,lambda s:s['mode']=='horizon' and s['edgeCinematic'] is True)
+              def tickets():
+                  close_panels()
+                  l=page.locator('#rf2-transport button').filter(has_text='Consult travel office')
+                  if l.is_visible(): click(l)
+                  else: click(page.locator('.rf2-mobile button').filter(has_text='Tickets'))
+              stage('08-ticket-office',tickets,2000,lambda s:s['ticket']['visible'] and s['ticketRows']>0)
+              def select_route():
+                  click(page.locator('#rf2-options .rf2-route-row:visible').first)
+              stage('09-ticket-selection',select_route,2000,lambda s:s['ticket']['visible'])
+
           try:
               # Verify HTTP bytes independently of Chromium's bounded inspector cache.
               for attempt in range(20):
@@ -115,6 +196,8 @@ jobs:
                       try:
                           page.screenshot(path=str(out / (name+'.png')), timeout=120000)
                           result['screenshot_saved'] = True
+                          if result.get('atlas_contexts'):
+                              interaction_test(page,result,out,name)
                       except Exception as e:
                           result['screenshot_saved'] = False
                           result['errors'].append('screenshot: ' + str(e))
@@ -130,6 +213,8 @@ jobs:
               raise SystemExit('HTTP file verification failed')
           if len(report['views']) != 2 or any(not v.get('atlas_contexts') or v.get('errors') or v.get('http_status') != 200 or not v.get('screenshot_saved') for v in report['views']):
               raise SystemExit('Atlas startup needs inspection')
+          if any(not v.get('interactions') or any(t.get('action_error') or t.get('state_error') or t.get('screenshot_error') or t.get('observed_expected') is False for t in v['interactions']) for v in report['views']):
+              raise SystemExit('Atlas interaction observations need inspection; see report and screenshots')
           PY
       - name: Save screenshots and report
         if: always()
