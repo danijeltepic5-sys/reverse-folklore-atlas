@@ -1,11 +1,11 @@
 import {readFile,writeFile} from "node:fs/promises";
 const root=new URL("../",import.meta.url),load=path=>readFile(new URL(path,root),"utf8");
 const strip=s=>s.replace(/^import .*;\n/gm,"").replace(/^export /gm,"");
-const modules=await Promise.all(["canon","cinematic","orientation","renderer","markers"].map(name=>load("src/"+name+".mjs")));
+const modules=await Promise.all(["canon","cinematic","orientation","renderer","markers","destinations"].map(name=>load("src/"+name+".mjs")));
 const geo=(await load("data/legacy-geography.json")).trim(),world=(await load("data/legacy-world.json")).trim();
 const app=(await load("src/cinematic-app.mjs")).replace(/const \[GEOGRAPHY,WORLD\]=await Promise\.all\([^\n]+\);/,()=>`const GEOGRAPHY=${geo},WORLD=${world};`);
 if(app.includes("await Promise.all"))throw Error("Offline bundle data missing");
-const base=await load("canon-preview.html"),head=base.slice(0,base.indexOf('<script type="module">')).replace("Canon preview · not live","Cinematic preview · not live").replace('<div class="zoom">','<div class="zoom" id="zoomControls">').replace('<div id="markers"></div>','<div id="markers"></div><p id="renderStatus" hidden role="status" style="position:absolute;top:8px;left:12px;background:#20342d;padding:8px"></p>');
-const bundle=modules.slice(0,4).map(strip).join("\n")+"\n"+strip(modules[4])+"\n"+strip(app);
+const base=await load("carina-preview.html"),head=base.slice(0,base.indexOf('<script type="module">')).replace('<link rel="stylesheet" href="./src/nebula.css">','').replace('<div id="orbit-stars" aria-hidden="true"></div>','').replace("Carina preview · not live","Cinematic preview · not live").replace("Canon preview · not live","Cinematic preview · not live").replace('<div class="zoom">','<div class="zoom" id="zoomControls">').replace('<div id="markers"></div>','<div id="markers"></div><p id="renderStatus" hidden role="status" style="position:absolute;top:8px;left:12px;background:#20342d;padding:8px"></p>');
+const bundle=modules.map(strip).join("\n")+"\n"+strip(app);
 new Function(bundle);
 await writeFile(new URL("cinematic-preview.html",root),head+'<script type="module">\n'+bundle+'\n</script></body></html>');
