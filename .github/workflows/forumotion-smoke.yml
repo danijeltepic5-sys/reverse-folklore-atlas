@@ -1,0 +1,25 @@
+name: Forumotion browser smoke
+on:
+  push:
+    branches: ['qa/forumotion-playwright']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Playwright
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Verify forum rendering and ordinary account login
+        env:
+          RF_TEST_USERNAME: ${{ secrets.RF_TEST_USERNAME }}
+          RF_TEST_PASSWORD: ${{ secrets.RF_TEST_PASSWORD }}
+        run: node qa/forumotion-smoke.cjs
