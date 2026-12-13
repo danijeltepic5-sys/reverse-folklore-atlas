@@ -1,8 +1,9 @@
+import {overviewSize,fetchOverview} from "./overview.mjs";
 import {lensBasis} from "./cinematic.mjs";
 import {buildSurfaceTile,sharedCornerRelief} from "./surface.mjs";
 export const vertexShader=`
 attribute vec3 aPoint;
-attribute vec3 aColor;
+attribute vec4 aColor;
 attribute vec4 aSurface;
 uniform mat3 uView;
 uniform vec2 uScale;
@@ -10,9 +11,9 @@ uniform vec3 uLens;
 uniform vec3 uRight;
 uniform vec3 uUp;
 uniform vec3 uForward;
-varying mediump vec3 vColor;
+varying mediump vec4 vColor;
 varying mediump vec3 vNormal;
-varying mediump vec3 vWorld;
+varying ATLAS_WORLD_PREC vec3 vWorld;
 varying mediump vec4 vSurface;
 void main(){
  vec3 p=uView*aPoint;
@@ -31,12 +32,14 @@ void main(){
 }`;
 export const fragmentShader=`
 precision mediump float;
-varying mediump vec3 vColor;
+varying mediump vec4 vColor;
 varying mediump vec3 vNormal;
-varying mediump vec3 vWorld;
+varying ATLAS_WORLD_PREC vec3 vWorld;
 varying mediump vec4 vSurface;
 uniform float uDetail;
 uniform sampler2D uSurfaceTile;
+uniform sampler2D uOverview;
+uniform float uOverviewReady;
 vec3 surfacePigment(vec3 p,vec3 n){
  vec3 w=abs(n);w*=w;w*=w;w/=max(.001,w.x+w.y+w.z);
  return texture2D(uSurfaceTile,p.yz*22.0).rgb*w.x
@@ -63,7 +66,13 @@ void main(){
  float light=.81+.19*max(0.0,dot(n,sun));
  light+=land*.24*(dot(shadedNormal,sun)-dot(n,sun));
  float rim=pow(1.0-max(0.0,n.z),3.0);
- vec3 col=vColor*light;
+ vec3 base=vColor.rgb;
+ if(uOverviewReady>.5){
+  vec2 uv=vec2(fract(atan(world.x,world.z)/6.283185307+.5),.5-asin(clamp(world.y,-1.0,1.0))/3.141592654);
+  vec3 original=texture2D(uOverview,uv).rgb;
+  base=mix(original,mix(original,vColor.rgb,.57),vColor.a);
+ }
+ vec3 col=base*light;
  // Mipmapped world-fixed texture: continuous triplanar blending, no longitude seam.
  // Uniform zoom branch avoids texture samples at planetary scale.
  if(uDetail>.005){
@@ -81,7 +90,7 @@ void main(){
  #endif
  float edge=(1.0-smoothstep(width*.2,width*1.7,vSurface.x))*step(.5,kind);
  vec3 ink=kind<1.5?vec3(.14,.24,.23):vec3(.78,.66,.43);
- col=mix(col,ink,edge*(kind<1.5?.62:.82));
+ col=mix(col,ink,edge*(kind<1.5?.62*(1.0-uOverviewReady):.82));
  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }`;
 export function makeRenderGeometry(mesh,palette){
@@ -116,22 +125,23 @@ export function makePackedGeometry(mesh,palette,canon){
    const pts=[c.center,mesh.corners[c.cornerIds[k]],mesh.corners[c.cornerIds[(k+1)%c.cornerIds.length]]];
    for(let j=0;j<3;j++){
     const p=pts[j];for(let d=0;d<3;d++)f.setFloat32(offset+d*4,p[d],true);
-    b.set(color,offset+12);b[offset+16]=j===0?255:0;b[offset+17]=edge;b[offset+18]=isLand?255:0;b[offset+19]=j===0?h:Math.round(cornerRelief[c.cornerIds[(k+j-1)%c.cornerIds.length]]*255);offset+=20;
+    b.set(color,offset+12);b[offset+15]=owner?.[id]&&canon.countries.has(owner[id])?255:0;b[offset+16]=j===0?255:0;b[offset+17]=edge;b[offset+18]=isLand?255:0;b[offset+19]=j===0?h:Math.round(cornerRelief[c.cornerIds[(k+j-1)%c.cornerIds.length]]*255);offset+=20;
    }
   }
  }
  return {buffer,count,boundaries};
 }
 
-export function createCanonRenderer(canvas,mesh,palette,canon){
+export function createCanonRenderer(canvas,mesh,palette,canon,{overviewBase=null}={}){
  const gl=canvas.getContext("webgl",{alpha:true,antialias:true,depth:true,preserveDrawingBuffer:false});
  if(!gl)throw Error("WebGL is unavailable on this device");
  function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
  const derivatives=gl.getExtension('OES_standard_derivatives');
- const vs=shader(gl.VERTEX_SHADER,vertexShader),fs=shader(gl.FRAGMENT_SHADER,(derivatives?'#extension GL_OES_standard_derivatives : enable\n#define ATLAS_DERIVATIVES 1\n':'')+fragmentShader),program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);
+ const highPrecision=!!gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT)?.precision,worldPrecision='#define ATLAS_WORLD_PREC '+(highPrecision?'highp':'mediump')+'\n';
+ const vs=shader(gl.VERTEX_SHADER,worldPrecision+vertexShader),fs=shader(gl.FRAGMENT_SHADER,(derivatives?'#extension GL_OES_standard_derivatives : enable\n#define ATLAS_DERIVATIVES 1\n':'')+worldPrecision+(highPrecision?fragmentShader.replace('precision mediump float;','precision highp float;'):fragmentShader)),program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);
  const data=makePackedGeometry(mesh,palette,canon),count=data.count,buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data.buffer,gl.STATIC_DRAW);
- const attrs=["aPoint","aColor","aSurface"].map(x=>gl.getAttribLocation(program,x)),uniforms=Object.fromEntries(["uView","uScale","uLens","uRight","uUp","uForward","uDetail","uSurfaceTile"].map(x=>[x,gl.getUniformLocation(program,x)]));
- gl.useProgram(program);for(const a of attrs)gl.enableVertexAttribArray(a);gl.vertexAttribPointer(attrs[0],3,gl.FLOAT,false,20,0);gl.vertexAttribPointer(attrs[1],3,gl.UNSIGNED_BYTE,true,20,12);gl.vertexAttribPointer(attrs[2],4,gl.UNSIGNED_BYTE,true,20,16);
+ const attrs=["aPoint","aColor","aSurface"].map(x=>gl.getAttribLocation(program,x)),uniforms=Object.fromEntries(["uView","uScale","uLens","uRight","uUp","uForward","uDetail","uSurfaceTile","uOverview","uOverviewReady"].map(x=>[x,gl.getUniformLocation(program,x)]));
+ gl.useProgram(program);for(const a of attrs)gl.enableVertexAttribArray(a);gl.vertexAttribPointer(attrs[0],3,gl.FLOAT,false,20,0);gl.vertexAttribPointer(attrs[1],4,gl.UNSIGNED_BYTE,true,20,12);gl.vertexAttribPointer(attrs[2],4,gl.UNSIGNED_BYTE,true,20,16);
  const texture=gl.createTexture();
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,128,128,0,gl.RGBA,gl.UNSIGNED_BYTE,buildSurfaceTile());
@@ -140,10 +150,44 @@ export function createCanonRenderer(canvas,mesh,palette,canon){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
  gl.generateMipmap(gl.TEXTURE_2D);gl.uniform1i(uniforms.uSurfaceTile,0);
+ // One resident overview, temporary replacement only during upload. Never block initial drawing.
+ let overview=gl.createTexture(),loaded=0,desired=0,loading=false,quietTimer=0,lastDraw=0,notify=()=>{},disposed=false;
+ const failed=new Set(),maxTexture=gl.getParameter(gl.MAX_TEXTURE_SIZE),mobile=matchMedia("(pointer:coarse)").matches,memory=Number(navigator.deviceMemory||0);
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,overview);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,128,128,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.uniform1i(uniforms.uOverview,1);gl.activeTexture(gl.TEXTURE0);
+ function schedule(){
+  clearTimeout(quietTimer);
+  if(!overviewBase||disposed||loading||desired<=loaded)return;
+  if(![1024,2048,4096].some(s=>s>loaded&&s<=desired&&!failed.has(s)))return;
+  quietTimer=setTimeout(loadNext,220);
+ }
+ async function loadNext(){
+  if(disposed||loading||document.hidden)return;
+  if(performance.now()-lastDraw<210){schedule();return;}
+  const size=[1024,2048,4096].find(s=>s>loaded&&s<=desired&&!failed.has(s));if(!size)return;
+  loading=true;
+  try{
+   const src=await fetchOverview(overviewBase,size),im=new Image();im.decoding="async";im.src=src;await im.decode();
+   if(im.naturalWidth!==size||im.naturalHeight!==size/2)throw Error("Overview image dimensions");
+   // Wait for camera input to settle before an expensive mobile texture upload.
+   while(!disposed&&(document.hidden||performance.now()-lastDraw<210))await new Promise(r=>setTimeout(r,220));
+   if(disposed)return;
+   const candidate=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,candidate);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,im);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
+   const error=gl.getError();if(error!==gl.NO_ERROR){gl.deleteTexture(candidate);gl.bindTexture(gl.TEXTURE_2D,overview);gl.activeTexture(gl.TEXTURE0);throw Error("Overview texture upload "+error);}
+   gl.deleteTexture(overview);overview=candidate;loaded=size;gl.activeTexture(gl.TEXTURE0);notify();
+  }catch(error){failed.add(size);console.warn("Atlas overview retained:",error.message);}
+  finally{loading=false;schedule();}
+ }
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)schedule();});
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.frontFace(gl.CCW);gl.clearColor(0,0,0,0);
- let lost=false;canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;canvas.dispatchEvent(new Event("atlasrenderlost"));});canvas.addEventListener("webglcontextrestored",()=>canvas.dispatchEvent(new Event("atlasrenderrestore")));
- return {triangles:count/3,bufferBytes:data.buffer.byteLength,surfaceTextureBytes:87380,draw(m,l){
+ let lost=false;canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;disposed=true;clearTimeout(quietTimer);canvas.dispatchEvent(new Event("atlasrenderlost"));});canvas.addEventListener("webglcontextrestored",()=>canvas.dispatchEvent(new Event("atlasrenderrestore")));
+ return {triangles:count/3,bufferBytes:data.buffer.byteLength,surfaceTextureBytes:87380,overviewDiagnostics:()=>({loaded,desired,loading,failed:[...failed]}),draw(m,l,onReady){
   if(lost)return;
+  lastDraw=performance.now();if(onReady)notify=onReady;
+  desired=overviewBase?overviewSize(l.zoom,maxTexture,memory,mobile,highPrecision):0;schedule();
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,overview);gl.activeTexture(gl.TEXTURE0);gl.uniform1f(uniforms.uOverviewReady,loaded?1:0);
   const b=lensBasis(l);gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix3fv(uniforms.uView,false,new Float32Array([m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]]));
   gl.uniform2f(uniforms.uScale,2*l.r/l.w,2*l.r/l.h);gl.uniform3f(uniforms.uLens,l.k,l.qx,l.qy);
