@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Imperial Atlas II · Cartographic Laboratory</title>
+<style>
+:root{color-scheme:dark;--ink:#e5deca;--gold:#b29b69;--green:#132321;--panel:#1e302c;--burgundy:#512c36}
+*{box-sizing:border-box}body{margin:0;background:var(--green);color:var(--ink);font:15px/1.5 Georgia,serif}main{max-width:1200px;margin:auto;padding:20px}header{border-bottom:1px solid var(--gold);padding-bottom:14px;margin-bottom:18px}h1{font-weight:normal;letter-spacing:.07em;font-size:clamp(24px,4vw,42px);margin:0}p{margin:5px 0}small,.muted{color:#b4bfb3;font-family:system-ui,sans-serif;font-size:12px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px}.stage{min-width:0;border:1px solid #65776b;background:var(--green);position:relative}canvas{display:block;width:100%;height:clamp(340px,65vh,760px);touch-action:none;outline-offset:-3px;cursor:grab}canvas:active{cursor:grabbing}aside{border:1px solid #65776b;background:var(--panel);padding:16px;min-width:0}h2{font-size:17px;font-weight:normal;color:#e0ca97;margin:12px 0 8px}label{display:block;margin:10px 0}input,select,button{font:14px system-ui,sans-serif;border:1px solid #827853;border-radius:3px;color:var(--ink);background:#293a32;padding:9px;max-width:100%}input[type=text],select{width:100%}button{cursor:pointer;background:var(--burgundy);min-height:40px}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #e0ca97;outline-offset:2px}.controls{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.controls button{flex:1}.legend{display:flex;gap:10px;flex-wrap:wrap;padding:8px 12px;border-top:1px solid #65776b;font:12px system-ui,sans-serif}.swatch{display:inline-block;width:10px;height:10px;margin-right:4px}#details{overflow-wrap:anywhere}#status{color:#e0ca97;overflow-wrap:anywhere}@media(max-width:760px){main{padding:10px}.layout{grid-template-columns:1fr}canvas{height:clamp(310px,56vh,550px)}aside{padding:12px}}
+</style></head><body><main><header><small>REVERSE FOLKLORE · RESEARCH &amp; CARTOGRAPHY</small><h1>Imperial Atlas II</h1><p class="muted">Development laboratory · 10,242 spherical cells · provisional geography</p></header><div class="layout"><section class="stage"><canvas id="globe" tabindex="0" aria-label="Interactive globe. Drag or use arrow keys to rotate, plus and minus to zoom; click or tap to inspect a cell."></canvas><div class="legend"><span><i class="swatch" style="background:#365e75"></i>Water</span><span><i class="swatch" style="background:#658155"></i>Lowlands</span><span><i class="swatch" style="background:#b29b69"></i>Relief</span><span><i class="swatch" style="background:#90c3cc"></i>Rivers</span><span id="metrics" class="muted"></span></div></section><aside><h2>World generation</h2><label for="seed">World seed</label><input type="text" id="seed" value="imperial-001" maxlength="100"><div class="controls"><button id="generate">Generate &amp; validate</button></div><p id="status" role="status">Initializing…</p><p id="stats" class="muted"></p><h2>Cartographic layers</h2><label for="mode">Map mode</label><select id="mode"><option value="relief">Physical relief</option><option value="biomes">Biomes</option><option value="elevation">Elevation</option><option value="continents">Continental regions</option></select><label><input type="checkbox" id="rivers" checked> River network</label><label><input type="checkbox" id="grid"> Cell grid</label><div class="controls"><button id="zoomOut" aria-label="Zoom out">−</button><button id="reset">Reset view</button><button id="zoomIn" aria-label="Zoom in">+</button></div><h2>Cell inspector</h2><p id="details" aria-live="polite">Select any cell.</p><p class="muted">Drag to rotate · wheel or pinch to zoom · tap to inspect. The preview does not connect to production or save any changes.</p></aside></div></main><script type="module">
+// Imperial Atlas II — isolated spherical topology, prototype v0.1.
+// Cell IDs are deterministic for this implementation, not compatible with live Atlas I.
+// No rendering, external dependencies, networking or production integration.
+function buildGlobe(level = 5) {
+  if (!Number.isInteger(level) || level < 0 || level > 5) throw new RangeError("level must be an integer from 0 to 5");
+  const phi = (1 + Math.sqrt(5)) / 2;
+  const norm = v => { const d = Math.hypot(...v); return v.map(x => x / d); };
+  const dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const cross = (a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const sub = (a,b) => a.map((x,i)=>x-b[i]);
+  const vertices = [[-1,phi,0],[1,phi,0],[-1,-phi,0],[1,-phi,0],[0,-1,phi],[0,1,phi],[0,-1,-phi],[0,1,-phi],[phi,0,-1],[phi,0,1],[-phi,0,-1],[-phi,0,1]].map(norm);
+  let faces = [[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]];
+  for(let s=0;s<level;s++){
+    const cache = new Map();
+    const mid=(a,b)=>{
+      const key=a<b?`${a}:${b}`:`${b}:${a}`;
+      if(cache.has(key))return cache.get(key);
+      const id=vertices.length;
+      vertices.push(norm(vertices[a].map((x,i)=>x+vertices[b][i])));
+      cache.set(key,id);return id;
+    };
+    const next=[];
+    for(const [a,b,c] of faces){
+      const ab=mid(a,b),bc=mid(b,c),ca=mid(c,a);
+      next.push([a,ab,ca],[b,bc,ab],[c,ca,bc],[ab,bc,ca]);
+    }
+    faces=next;
+  }
+  const incident=vertices.map(()=>[]);
+  const links=vertices.map(()=>new Set());
+  const corners=faces.map(([a,b,c],i)=>{
+    incident[a].push(i);incident[b].push(i);incident[c].push(i);
+    links[a].add(b).add(c);links[b].add(a).add(c);links[c].add(a).add(b);
+    const n=norm(cross(sub(vertices[b],vertices[a]),sub(vertices[c],vertices[a])));
+    return dot(n,vertices[a])>0?n:n.map(x=>-x);
+  });
+  const cells=vertices.map((center,id)=>{
+    const reference=Math.abs(center[2])<0.9?[0,0,1]:[0,1,0];
+    const u=norm(cross(reference,center)),v=cross(center,u);
+    const angle=p=>Math.atan2(dot(p,v),dot(p,u));
+    const cornerIds=incident[id].sort((a,b)=>angle(corners[a])-angle(corners[b]));
+    // neighbors[k] shares the edge from cornerIds[k] to cornerIds[k+1].
+    const neighbors=cornerIds.map((f,k)=>{
+      const g=cornerIds[(k+1)%cornerIds.length];
+      return faces[f].find(x=>x!==id&&faces[g].includes(x));
+    });
+    if(neighbors.some(x=>x===undefined)||new Set(neighbors).size!==links[id].size)throw new Error(`Invalid ring at cell ${id}`);
+    return {id,center,cornerIds,neighbors};
+  });
+  return {level,vertices,faces,corners,cells};
+}
+
+function validateGlobe(mesh){
+  const {level,vertices,faces,corners,cells}=mesh;
+  const expected=10*4**level+2;
+  const assert=(condition,message)=>{if(!condition)throw new Error(message);};
+  assert(vertices.length===expected&&cells.length===expected,"Cell count");
+  assert(faces.length===20*4**level&&corners.length===faces.length,"Face count");
+  assert([...vertices,...corners].every(v=>v.every(Number.isFinite)&&Math.abs(Math.hypot(...v)-1)<1e-12),"Unit sphere");
+  const edges=new Map();
+  const faceKeys=new Set();
+  for(const f of faces){
+    const key=[...f].sort((a,b)=>a-b).join(":");
+    assert(new Set(f).size===3&&!faceKeys.has(key),"Duplicate or degenerate face");faceKeys.add(key);
+    for(let i=0;i<3;i++){
+      const a=f[i],b=f[(i+1)%3],k=a<b?`${a}:${b}`:`${b}:${a}`;
+      const e=edges.get(k)||{count:0,orientation:0};
+      e.count++;e.orientation+=a<b?1:-1;edges.set(k,e);
+    }
+  }
+  assert([...edges.values()].every(e=>e.count===2&&e.orientation===0),"Closed oriented manifold");
+  assert(vertices.length-edges.size+faces.length===2,"Euler characteristic");
+  let pentagons=0,hexagons=0;
+  for(const cell of cells){
+    const {id,neighbors,cornerIds}=cell;
+    assert(neighbors.length===cornerIds.length&&new Set(neighbors).size===neighbors.length,"Cell ring");
+    if(neighbors.length===5)pentagons++;else if(neighbors.length===6)hexagons++;else throw new Error("Invalid valence");
+    for(let k=0;k<neighbors.length;k++){
+      const n=neighbors[k],other=cells[n],j=other.neighbors.indexOf(id);
+      assert(j>=0,"Reciprocal adjacency");
+      assert(cornerIds[k]===other.cornerIds[(j+1)%other.cornerIds.length]&&cornerIds[(k+1)%cornerIds.length]===other.cornerIds[j],"Shared edge orientation");
+    }
+  }
+  assert(pentagons===12&&hexagons===expected-12,"Pentagon/hexagon counts");
+  const visited=new Set([0]),queue=[0];
+  for(let i=0;i<queue.length;i++)for(const n of cells[queue[i]].neighbors)if(!visited.has(n)){visited.add(n);queue.push(n);}
+  assert(visited.size===expected,"Connected graph");
+  return {level,cells:expected,pentagons,hexagons,triangles:faces.length,edges:edges.size,euler:2,connected:true};
+}
+
+// Atlas II provisional terrain and hydrology. Climate and runoff are visual proxies.
+function makeTerrain(mesh, seed="imperial-001", options={}) {
+ const {cells,corners}=mesh,n=cells.length, target=options.landFraction??0.34,count=options.continents??6;
+ if(!Number.isFinite(target)||target<0.2||target>0.48||!Number.isInteger(count)||count<3||count>9)throw new RangeError("Invalid world options");
+ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=v=>{const d=Math.hypot(...v);return v.map(x=>x/d);};
+ let hash=2166136261;for(const ch of String(seed)){hash^=ch.codePointAt(0);hash=Math.imul(hash,16777619);}
+ const seedHash=hash>>>0;let state=seedHash;
+ const rnd=()=>{state=(state+0x6D2B79F5)|0;let t=state;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};
+ const sphere=()=>{const z=2*rnd()-1,t=rnd()*Math.PI*2,r=Math.sqrt(1-z*z);return [r*Math.cos(t),r*Math.sin(t),z];};
+ const lattice=(x,y,z,s)=>{let h=seedHash^Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(z,1274126177)^Math.imul(s,1597334677);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/2147483648-1;};
+ const noise=(p,f,s)=>{const q=p.map(x=>x*f),i=q.map(Math.floor),w=q.map((x,k)=>{let t=x-i[k];return t*t*(3-2*t);});let v=0;for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let c=0;c<2;c++)v+=lattice(i[0]+a,i[1]+b,i[2]+c,s)*(a?w[0]:1-w[0])*(b?w[1]:1-w[1])*(c?w[2]:1-w[2]);return v;};
+ const fbm=(p,s)=>0.57*noise(p,3,s)+0.27*noise(p,7,s+1)+0.11*noise(p,15,s+2)+0.05*noise(p,32,s+3);
+ const plates=[];
+ for(let i=0;i<count;i++){let best,bestSep=-Infinity;for(let t=0;t<70;t++){const q=sphere(),sep=plates.length?Math.min(...plates.map(a=>Math.acos(clamp(dot(a.p,q),-1,1)))):Math.PI;if(sep>bestSep){best=q;bestSep=sep;}if(sep>1.05){best=q;break;}}
+ const p=best,u0=norm(cross(Math.abs(p[2])>0.9?[0,1,0]:[0,0,1],p)),v0=cross(p,u0),ang=rnd()*Math.PI*2,u=u0.map((x,k)=>x*Math.cos(ang)+v0[k]*Math.sin(ang)),v=cross(p,u);plates.push({p,u,v,a:0.50+rnd()*0.36,b:0.30+rnd()*0.30,bias:(rnd()-0.5)*0.22});}
+ const score=new Float64Array(n),area=new Float64Array(n);
+ for(const c of cells){const p=c.center,q=norm(p.map((x,k)=>x+0.16*noise(p,3,30+k)));let core=-10;
+ for(const a of plates){const d=Math.acos(clamp(dot(q,a.p),-1,1)),s=Math.sin(d),f=s>1e-8?d/s:1;core=Math.max(core,d>2.5?-10:1-Math.hypot(dot(q,a.u)*f/a.a,dot(q,a.v)*f/a.b)+a.bias);}
+ score[c.id]=core+0.53*fbm(p,60)+0.10*noise(p,29,83);let sum=0;
+ for(let j=0;j<c.cornerIds.length;j++){const a=corners[c.cornerIds[j]],b=corners[c.cornerIds[(j+1)%c.cornerIds.length]];sum+=2*Math.atan2(Math.abs(dot(p,cross(a,b))),1+dot(p,a)+dot(a,b)+dot(b,p));}area[c.id]=sum;}
+ const rank=Array.from({length:n},(_,i)=>i).sort((a,b)=>score[b]-score[a]||a-b),land=new Uint8Array(n),totalArea=area.reduce((a,b)=>a+b,0);
+ let covered=0,cutoff=0;for(const id of rank){if(covered>=target*totalArea)break;land[id]=1;covered+=area[id];cutoff=score[id];}
+ function components(mask,value){const seen=new Uint8Array(n),out=[];for(let i=0;i<n;i++)if(mask[i]===value&&!seen[i]){const ids=[i];seen[i]=1;let size=0;for(let k=0;k<ids.length;k++){const id=ids[k];size+=area[id];for(const j of cells[id].neighbors)if(mask[j]===value&&!seen[j]){seen[j]=1;ids.push(j);}}out.push({ids,area:size});}return out.sort((a,b)=>b.area-a.area||a.ids[0]-b.ids[0]);}
+ let filled=0,removed=0;for(const g of components(land,1))if(g.ids.length<=2&&g.area<totalArea*0.001){for(const id of g.ids)land[id]=0;removed+=g.ids.length;}
+ const maxLakeArea=totalArea*0.00065;for(const g of components(land,0).slice(1))if(g.area>maxLakeArea){for(const id of g.ids)land[id]=1;filled+=g.ids.length;}
+ const water=components(land,0),groups=components(land,1),ocean=new Uint8Array(n),continent=new Int32Array(n).fill(-1);
+ for(const id of water[0].ids)ocean[id]=1;groups.forEach((g,k)=>{for(const id of g.ids)continent[id]=k;});
+ const distance=new Int32Array(n).fill(-1),queue=[];for(let i=0;i<n;i++)if(!land[i]){distance[i]=0;queue.push(i);}
+ for(let k=0;k<queue.length;k++)for(const j of cells[queue[k]].neighbors)if(distance[j]<0){distance[j]=distance[queue[k]]+1;queue.push(j);}
+ const elevation=new Float64Array(n),temperature=new Float32Array(n),moisture=new Float32Array(n),biome=new Array(n);
+ for(const c of cells){const i=c.id,p=c.center,lat=Math.abs(Math.asin(p[1]))/(Math.PI/2);
+ if(land[i]){const ridge=Math.pow(Math.max(0,1-Math.abs(noise(p,6,100))*2),3),uplift=clamp(0.5+noise(p,4,101)*1.3,0,1),inland=1-Math.exp(-distance[i]/7);elevation[i]=Math.round(25+inland*(280+550*Math.max(0,score[i]-cutoff)+3800*ridge*uplift)+180*Math.max(0,noise(p,21,102)));}
+ else elevation[i]=ocean[i]?-Math.round(30+Math.min(5500,Math.max(0,cutoff-score[i])*2300)):0;
+ temperature[i]=28-48*lat-0.006*Math.max(0,elevation[i])+5*noise(p,4,111);
+ moisture[i]=clamp(0.68-0.30*Math.exp(-Math.pow((lat-0.33)/0.15,2))-0.013*distance[i]+0.37*noise(p,5,112),0,1);
+ biome[i]=!land[i]?(ocean[i]?"ocean":"lake"):elevation[i]>2500?"alpine":temperature[i]<-8?"ice":temperature[i]<3?"tundra":moisture[i]<0.25?"desert":moisture[i]<0.43?"grassland":temperature[i]>20&&moisture[i]>0.68?"tropical":"forest";}
+ const statistics={seed:String(seed),landFraction:groups.reduce((a,g)=>a+g.area,0)/totalArea,landCells:land.reduce((a,b)=>a+b,0),continents:groups.filter(g=>g.area>totalArea*0.008).length,landComponents:groups.length,largestLandFraction:(groups[0]?.area??0)/totalArea,lakes:water.length-1,largestLakeFraction:(water[1]?.area??0)/totalArea,filledInlandSeaCells:filled,removedTinyIslandCells:removed,areaSteradians:totalArea};
+ return {seed:String(seed),land,ocean,continent,area,elevation,temperature,moisture,biome,distance,statistics};
+}
+
+function makeDrainage(mesh,t){
+ const {cells}=mesh,{land,elevation,area,moisture}=t,n=cells.length,downstream=new Int32Array(n).fill(-1),filledElevation=new Float64Array(elevation),seen=new Uint8Array(n),flow=new Float64Array(n),order=[],heap=[];
+ const less=(a,b)=>filledElevation[a]<filledElevation[b]||(filledElevation[a]===filledElevation[b]&&a<b);
+ function push(x){let i=heap.length;heap.push(x);while(i){let p=(i-1)>>1;if(!less(x,heap[p]))break;heap[i]=heap[p];i=p;}heap[i]=x;}
+ function pop(){const root=heap[0],x=heap.pop();if(heap.length){let i=0;while(2*i+1<heap.length){let j=2*i+1;if(j+1<heap.length&&less(heap[j+1],heap[j]))j++;if(!less(heap[j],x))break;heap[i]=heap[j];i=j;}heap[i]=x;}return root;}
+ for(let i=0;i<n;i++){if(!land[i]){seen[i]=1;push(i);}else flow[i]=area[i]*(0.2+moisture[i]);}
+ while(heap.length){const i=pop();order.push(i);for(const j of cells[i].neighbors)if(!seen[j]){seen[j]=1;downstream[j]=i;filledElevation[j]=Math.max(elevation[j],filledElevation[i]+0.001);push(j);}}
+ if(order.length!==n)throw new Error("Incomplete drainage graph");
+ for(let k=order.length-1;k>=0;k--){const i=order[k],d=downstream[i];if(d>=0)flow[d]+=flow[i];}
+ const river=new Uint8Array(n);for(let i=0;i<n;i++)if(land[i]&&flow[i]>0.013)river[i]=1;return {downstream,filledElevation,flow,river,order};
+}
+
+function validateTerrain(mesh,t,d){
+ const n=mesh.cells.length,assert=(c,m)=>{if(!c)throw new Error(m);};
+ assert(Math.abs(t.statistics.areaSteradians-4*Math.PI)<1e-8,"Spherical area");assert(t.statistics.landFraction>=0.19&&t.statistics.landFraction<=0.53,"Land fraction");assert(t.statistics.largestLakeFraction<=0.00065+1e-12,"Oversized enclosed water");assert(t.ocean.some(x=>x===1),"Ocean exists");
+ const start=t.ocean.indexOf(1),seen=new Set([start]),q=[start];for(let k=0;k<q.length;k++)for(const j of mesh.cells[q[k]].neighbors)if(t.ocean[j]&&!seen.has(j)){seen.add(j);q.push(j);}assert(seen.size===t.ocean.reduce((a,b)=>a+b,0),"Connected ocean");
+ let runoff=0,received=0;for(let i=0;i<n;i++){assert(Number.isFinite(t.elevation[i])&&Number.isFinite(t.temperature[i])&&Number.isFinite(t.moisture[i])&&Number.isFinite(d.flow[i]),"Finite terrain");
+ if(t.land[i]){const j=d.downstream[i];assert(mesh.cells[i].neighbors.includes(j),"Downstream adjacency");assert(d.filledElevation[i]>d.filledElevation[j],"Acyclic descending drainage");assert(d.flow[j]+1e-12>=d.flow[i],"Accumulation");assert(t.elevation[i]>0&&!t.ocean[i],"Land consistency");runoff+=t.area[i]*(0.2+t.moisture[i]);}else{assert(d.downstream[i]===-1&&t.elevation[i]<=0,"Water sink");received+=d.flow[i];}}
+ assert(Math.abs(runoff-received)<1e-9,"Runoff conservation");return {...t.statistics,riverCells:d.river.reduce((a,b)=>a+b,0)};
+}
+
+// Pure camera transforms and hemisphere clipping, independent of browser APIs.
+function camera(yaw=0,pitch=0){
+ const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ return {
+  forward(p){const x=cy*p[0]-sy*p[2],z=sy*p[0]+cy*p[2];return [x,cp*p[1]-sp*z,sp*p[1]+cp*z];},
+  inverse(p){const y=cp*p[1]+sp*p[2],z=-sp*p[1]+cp*p[2];return [cy*p[0]+sy*z,y,-sy*p[0]+cy*z];}
+ };
+}
+function clipHemisphere(points){
+ const out=[];
+ for(let k=0;k<points.length;k++){
+  const a=points[k],b=points[(k+1)%points.length],inside=a[2]>=0,next=b[2]>=0;
+  if(inside)out.push(a);
+  if(inside!==next){const t=a[2]/(a[2]-b[2]),x=a[0]+t*(b[0]-a[0]),y=a[1]+t*(b[1]-a[1]),d=Math.hypot(x,y);if(d>1e-12)out.push([x/d,y/d,0]);}
+ }
+ return out;
+}
+function pickCell(mesh,cam,x,y){
+ const d=x*x+y*y;if(d>1)return -1;
+ const p=cam.inverse([x,y,Math.sqrt(Math.max(0,1-d))]);let best=-Infinity,id=-1;
+ for(const c of mesh.cells){const q=c.center,s=p[0]*q[0]+p[1]*q[1]+p[2]*q[2];if(s>best){best=s;id=c.id;}}
+ return id;
+}
+
+
+const $=id=>document.getElementById(id);
+const canvas=$("globe"),ctx=canvas.getContext("2d",{alpha:false});
+const mesh=buildGlobe(5);validateGlobe(mesh);
+let terrain,drainage,colors=[],yaw=0.4,pitch=0.25,zoom=1,selected=-1,frame=0,view,cam,worldSeed="",mode="relief";
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),deg=x=>x*180/Math.PI;
+const mix=(a,b,t)=>"rgb("+a.map((v,i)=>Math.round(v+(b[i]-v)*clamp(t,0,1))).join(",")+")";
+const biomes={ocean:"#254650",lake:"#416a76",forest:"#66805b",tropical:"#38684e",grassland:"#b0a575",desert:"#c4a779",tundra:"#a3a79d",ice:"#d8dfdb",alpine:"#c5c1ad"};
+function color(i){
+ const t=terrain,h=t.elevation[i];
+ if(!t.land[i])return t.ocean[i]?mix([65,108,116],[23,43,56],-h/4200):"#628b92";
+ if(mode==="biomes")return biomes[t.biome[i]];
+ if(mode==="continents"){const hue=(t.continent[i]*137.508+48)%360;return "hsl("+hue+" 30% 60%)";}
+ if(mode==="elevation")return mix([77,122,90],[239,228,206],h/3200);
+ if(h>1800)return mix([137,119,89],[234,230,213],(h-1800)/1800);
+ if(t.biome[i]==="ice"||t.biome[i]==="tundra")return mix([128,141,130],[212,218,207],Math.abs(t.temperature[i])/25);
+ const base=t.moisture[i]<0.3?[191,165,117]:t.moisture[i]<0.45?[154,155,102]:[101,129,85];
+ return mix(base,[166,142,102],h/2000);
+}
+function recolor(){colors=mesh.cells.map(c=>color(c.id));}
+function newWorld(){
+ const seed=$("seed").value.trim()||"imperial-001";
+ try{
+  const next=makeTerrain(mesh,seed),dr=makeDrainage(mesh,next),stats=validateTerrain(mesh,next,dr);
+  terrain=next;drainage=dr;worldSeed=seed;selected=-1;recolor();updateSelection();
+  $("stats").textContent=(100*stats.landFraction).toFixed(2)+"% land · "+stats.continents+" major continents · "+stats.lakes+" lakes · "+stats.riverCells+" river cells";
+  $("status").textContent="Validated seed: "+seed;requestDraw();
+ }catch(e){$("status").textContent="World rejected: "+e.message;}
+}
+function requestDraw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw();});}
+function resize(){
+ const r=canvas.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
+ const w=Math.max(1,Math.round(r.width*dpr)),h=Math.max(1,Math.round(r.height*dpr));
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+ view={w:r.width,h:r.height,dpr,cx:r.width/2,cy:r.height/2,r:Math.min(r.width,r.height)*0.455*zoom};requestDraw();
+}
+function line(a,b){
+ if(a[2]<0&&b[2]<0)return;
+ if(a[2]<0||b[2]<0){const t=a[2]/(a[2]-b[2]),x=a[0]+t*(b[0]-a[0]),y=a[1]+t*(b[1]-a[1]),d=Math.hypot(x,y);if(!d)return;const p=[x/d,y/d,0];if(a[2]<0)a=p;else b=p;}
+ ctx.moveTo(view.cx+a[0]*view.r,view.cy-a[1]*view.r);ctx.lineTo(view.cx+b[0]*view.r,view.cy-b[1]*view.r);
+}
+function path(points){ctx.beginPath();points.forEach((p,i)=>{const x=view.cx+p[0]*view.r,y=view.cy-p[1]*view.r;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.closePath();}
+function draw(){
+ if(!view||!terrain)return;
+ const start=performance.now(),{w,h,dpr,cx,cy,r}=view;
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#132321";ctx.fillRect(0,0,w,h);
+ cam=camera(yaw,pitch);
+ const corners=mesh.corners.map(p=>cam.forward(p)),centers=mesh.vertices.map(p=>cam.forward(p));
+ const visible=[];
+ ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();
+ ctx.fillStyle="#254650";ctx.fillRect(0,0,w,h);
+ const grid=$("grid").checked;
+ for(const c of mesh.cells){
+  const raw=c.cornerIds.map(i=>corners[i]);if(raw.every(p=>p[2]<0))continue;
+  const poly=raw.every(p=>p[2]>=0)?raw:clipHemisphere(raw);if(poly.length<3)continue;
+  visible.push(c.id);path(poly);ctx.fillStyle=colors[c.id];ctx.fill();
+  ctx.strokeStyle=colors[c.id];ctx.lineWidth=0.65;ctx.stroke();
+ }
+ if(grid){ctx.beginPath();for(const i of visible){const c=mesh.cells[i];for(let k=0;k<c.neighbors.length;k++)if(i<c.neighbors[k])line(corners[c.cornerIds[k]],corners[c.cornerIds[(k+1)%c.cornerIds.length]]);}ctx.strokeStyle="rgba(20,30,28,.24)";ctx.lineWidth=0.45;ctx.stroke();}
+ // Coastlines are exact shared cell boundaries, including the visible hemisphere's rim.
+ ctx.beginPath();for(const i of visible)if(terrain.land[i]){const c=mesh.cells[i];for(let k=0;k<c.neighbors.length;k++)if(!terrain.land[c.neighbors[k]])line(corners[c.cornerIds[k]],corners[c.cornerIds[(k+1)%c.cornerIds.length]]);}
+ ctx.strokeStyle="#283d35";ctx.lineWidth=0.8;ctx.stroke();
+ if($("rivers").checked){ctx.beginPath();for(const i of visible)if(drainage.river[i]){const j=drainage.downstream[i];if(j>=0){if(terrain.land[j])line(centers[i],centers[j]);else{const c=mesh.cells[i],k=c.neighbors.indexOf(j),a=mesh.corners[c.cornerIds[k]],b=mesh.corners[c.cornerIds[(k+1)%c.cornerIds.length]],p=a.map((x,z)=>x+b[z]),d=Math.hypot(...p);line(centers[i],cam.forward(p.map(x=>x/d)));}}}ctx.strokeStyle="#90c3cc";ctx.lineWidth=1.05;ctx.stroke();}
+ if(selected>=0){const raw=mesh.cells[selected].cornerIds.map(i=>corners[i]),poly=clipHemisphere(raw);if(poly.length>=3){path(poly);ctx.fillStyle="rgba(244,212,131,.25)";ctx.fill();ctx.strokeStyle="#f4d483";ctx.lineWidth=2;ctx.stroke();}}
+ ctx.restore();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.strokeStyle="#b29b69";ctx.lineWidth=1.4;ctx.stroke();
+ $("metrics").textContent=visible.length.toLocaleString()+" visible cells · "+(performance.now()-start).toFixed(1)+" ms draw";
+}
+function updateSelection(){
+ const el=$("details");if(selected<0){el.textContent="Select any cell to inspect its geography.";return;}
+ const i=selected,c=mesh.cells[i],t=terrain;
+ const lat=deg(Math.asin(c.center[1])).toFixed(2),lon=deg(Math.atan2(c.center[0],c.center[2])).toFixed(2);
+ el.textContent="Cell "+i+" · "+t.biome[i]+" · "+t.elevation[i]+" m · "+t.temperature[i].toFixed(1)+" °C (model) · "+Math.round(t.moisture[i]*100)+"% moisture index · "+lat+"°, "+lon+"° · "+c.neighbors.length+" neighbours"+(t.land[i]?" · land region "+(t.continent[i]+1):"");
+}
+function zoomBy(factor){zoom=clamp(zoom*factor,0.7,4);resize();}
+function rotate(dx,dy){yaw=(yaw-dx)%(2*Math.PI);pitch=clamp(pitch-dy,-Math.PI/2,Math.PI/2);requestDraw();}
+const pointers=new Map();let moved=false,origin=null,previousPinch=0;
+function pinch(){const [a,b]=[...pointers.values()];return Math.hypot(a.x-b.x,a.y-b.y);}
+canvas.addEventListener("pointerdown",e=>{if(e.button!==0&&e.pointerType==="mouse")return;canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1){moved=false;origin={x:e.clientX,y:e.clientY};}else{moved=true;previousPinch=pinch();}});
+canvas.addEventListener("pointermove",e=>{const p=pointers.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1){if(origin&&Math.hypot(e.clientX-origin.x,e.clientY-origin.y)>5)moved=true;if(moved)rotate(dx/view.r,dy/view.r);}else if(pointers.size===2){const d=pinch();if(previousPinch>0)zoomBy(d/previousPinch);previousPinch=d;}});
+function endPointer(e,cancel=false){if(!pointers.has(e.pointerId))return;const wasSingle=pointers.size===1;pointers.delete(e.pointerId);if(!cancel&&wasSingle&&!moved&&cam&&view){const r=canvas.getBoundingClientRect();selected=pickCell(mesh,camera(yaw,pitch),(e.clientX-r.left-view.cx)/view.r,-(e.clientY-r.top-view.cy)/view.r);updateSelection();requestDraw();}if(pointers.size) moved=true;previousPinch=pointers.size===2?pinch():0;}
+canvas.addEventListener("pointerup",e=>endPointer(e));canvas.addEventListener("pointercancel",e=>endPointer(e,true));canvas.addEventListener("lostpointercapture",e=>endPointer(e,true));
+canvas.addEventListener("wheel",e=>{e.preventDefault();zoomBy(Math.exp(-e.deltaY*(e.deltaMode===1?0.04:0.0015)));},{passive:false});
+canvas.addEventListener("keydown",e=>{const actions={ArrowLeft:()=>rotate(-0.15,0),ArrowRight:()=>rotate(0.15,0),ArrowUp:()=>rotate(0,-0.15),ArrowDown:()=>rotate(0,0.15),"+":()=>zoomBy(1.2),"=":()=>zoomBy(1.2),"-":()=>zoomBy(1/1.2),Escape:()=>{selected=-1;updateSelection();requestDraw();}};if(actions[e.key]){e.preventDefault();actions[e.key]();}});
+$("generate").addEventListener("click",newWorld);$("seed").addEventListener("keydown",e=>{if(e.key==="Enter")newWorld();});
+$("mode").addEventListener("change",e=>{mode=e.target.value;recolor();requestDraw();});
+for(const id of ["grid","rivers"])$(id).addEventListener("change",requestDraw);
+$("zoomIn").addEventListener("click",()=>zoomBy(1.25));$("zoomOut").addEventListener("click",()=>zoomBy(0.8));
+$("reset").addEventListener("click",()=>{yaw=0.4;pitch=0.25;zoom=1;resize();});
+new ResizeObserver(resize).observe(canvas);resize();newWorld();
+
+</script></body></html>
