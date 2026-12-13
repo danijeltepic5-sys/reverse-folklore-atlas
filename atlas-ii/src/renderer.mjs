@@ -9,10 +9,10 @@ uniform vec3 uLens;
 uniform vec3 uRight;
 uniform vec3 uUp;
 uniform vec3 uForward;
-varying vec3 vColor;
-varying vec3 vNormal;
-varying vec3 vWorld;
-varying vec4 vSurface;
+varying mediump vec3 vColor;
+varying mediump vec3 vNormal;
+varying mediump vec3 vWorld;
+varying mediump vec4 vSurface;
 void main(){
  vec3 p=uView*aPoint;
  float k=uLens.x;
@@ -30,10 +30,10 @@ void main(){
 }`;
 export const fragmentShader=`
 precision mediump float;
-varying vec3 vColor;
-varying vec3 vNormal;
-varying vec3 vWorld;
-varying vec4 vSurface;
+varying mediump vec3 vColor;
+varying mediump vec3 vNormal;
+varying mediump vec3 vWorld;
+varying mediump vec4 vSurface;
 uniform float uDetail;
 float grain(vec3 p){
  vec3 v=fract(p*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);
