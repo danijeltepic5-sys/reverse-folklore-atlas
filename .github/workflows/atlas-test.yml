@@ -61,6 +61,62 @@ jobs:
           p.write_bytes(raw)
           Path('atlas-test-results/candidate.json').write_text(json.dumps({'baseline_sha256':expected,'candidate_sha256':sha,'candidate_bytes':len(raw),'changes':['restore native terminal layer','expose descent selector','separate mobile controls','read-only QA state hook','map legacy Valenthir docks to actual shipping terminal','identify departure explicitly','local camera depression 55 degrees','compact mobile medallions and 44px terminal targets','visible selected terminal and keyboard focus','stable marker node reuse','city label collision bounds','selected city remains visible','adaptive anchored windows','screen-aware bounded terminal layout','reserve city labels and visible controls','stable relative slots','correct mobile centered medallion dimensions']},indent=2))
           PY
+      - name: Check terminal stability during simulated pans
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          s = Path('index.html').read_text(encoding='utf-8')
+          start = s.index('function RF28_overlap(')
+          end = s.index('function civDraw(', start)
+          Path('marker-pan.cjs').write_text(s[start:end], encoding='utf-8')
+          PY
+          cat >> marker-pan.cjs <<'JS'
+          
+          // Exercise the candidate's actual placement functions without waiting for WebGL.
+          const assert = require('node:assert/strict');
+          let placements = 0, moves = 0;
+          for (const [cw,ch] of [[320,568],[390,844],[844,390],[1280,720]]) {
+            const d = cw <= 800 ? 44 : 42;
+            const f = {cw,ch};
+            RF29_slotCache.clear();
+            const previous = new Map();
+            // Pan through the top edge of the usable area and reverse direction.
+            for (let frame=0; frame<=240; frame++) {
+              const x = Math.round(cw/2) + Math.round(22*Math.sin(frame/40));
+              const y = 96 + Math.round((ch/2-96)*Math.abs(frame-120)/120);
+              const c = {id:1,p:[x,y],bounds:{l:x-70,r:x+70,t:y-32,b:y+54}};
+              const reserved = [c.bounds,{l:0,r:cw,t:0,b:48},{l:0,r:cw,t:ch-60,b:ch}];
+              // Independent boundary and separation checks, including label and HUD space.
+              const clear = (px,py) => {
+                const radius = d/2;
+                return px-radius>=4 && px+radius<=cw-4 && py-radius>=4 && py+radius<=ch-4 &&
+                  reserved.every(b=>px+radius+5<=b.l || px-radius-5>=b.r ||
+                                    py+radius+5<=b.t || py-radius-5>=b.b);
+              };
+              for (const id of [10,11]) {
+                const slot = RF29_slot(c,id,f,reserved,d);
+                const context = cw+'x'+ch+' frame '+frame+' terminal '+id;
+                assert.ok(slot, 'Missing terminal '+context);
+                const [px,py] = slot.p;
+                assert.ok(clear(px,py), 'Collision '+context);
+                const old = previous.get(id);
+                if (old && clear(x+old[0],y+old[1])) {
+                  assert.deepEqual([px-x,py-y],old,'Unnecessary jump '+context);
+                } else if (old) moves++;
+                previous.set(id,[px-x,py-y]);
+                reserved.push({l:px-d/2,r:px+d/2,t:py-d/2,b:py+d/2});
+                placements++;
+              }
+            }
+            assert.equal(RF29_slot({id:1,p:[100,100],bounds:{t:60,b:140}},10,f,
+              [{l:0,r:cw,t:0,b:ch}],d),null,'Fully obstructed view must hide marker');
+          }
+          assert.ok(moves>0,'Pan must exercise forced repositioning');
+          console.log(JSON.stringify({placements,forcedMoves:moves,viewports:4}));
+          JS
+          node marker-pan.cjs > atlas-test-results/marker-pan.json
+          cat atlas-test-results/marker-pan.json
+          rm marker-pan.cjs
       - name: Install browser
         run: |
           pip install playwright==1.51.0
