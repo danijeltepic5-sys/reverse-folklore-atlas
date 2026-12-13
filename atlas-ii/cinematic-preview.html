@@ -176,14 +176,14 @@ function makeRenderGeometry(mesh,palette){
  return data;
 }
 function createCanonRenderer(canvas,mesh,palette){
- const gl=canvas.getContext("webgl",{alpha:false,antialias:true,depth:true,preserveDrawingBuffer:false});
+ const gl=canvas.getContext("webgl",{alpha:true,antialias:true,depth:true,preserveDrawingBuffer:false});
  if(!gl)throw Error("WebGL is unavailable on this device");
  function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
  const vs=shader(gl.VERTEX_SHADER,vertexShader),fs=shader(gl.FRAGMENT_SHADER,fragmentShader),program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);
  const data=makeRenderGeometry(mesh,palette),count=data.length/6,buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
  const attrs=["aPoint","aColor"].map(x=>gl.getAttribLocation(program,x)),uniforms=Object.fromEntries(["uView","uScale","uLens","uRight","uUp","uForward"].map(x=>[x,gl.getUniformLocation(program,x)]));
  gl.useProgram(program);for(let i=0;i<2;i++){gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],3,gl.FLOAT,false,24,i*12);}
- gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.frontFace(gl.CCW);gl.clearColor(20/255,37/255,34/255,1);
+ gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.frontFace(gl.CCW);gl.clearColor(0,0,0,0);
  let lost=false;canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;canvas.dispatchEvent(new Event("atlasrenderlost"));});canvas.addEventListener("webglcontextrestored",()=>canvas.dispatchEvent(new Event("atlasrenderrestore")));
  return {triangles:count/3,draw(m,l){
   if(lost)return;
