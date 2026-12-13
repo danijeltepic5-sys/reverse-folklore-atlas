@@ -1,0 +1,65 @@
+/* Atlas I source lines 200–272; original Carina images loaded once by nebula.mjs. */
+#orbit-stars{position:absolute;inset:0;pointer-events:none;z-index:0;isolation:isolate;overflow:hidden}
+#orbit-stars *{pointer-events:none!important}
+.stage{background:#04070b;isolation:isolate}
+#map{position:relative;z-index:1;background:transparent}
+#markers{z-index:2}.zoom,#dossier,#renderStatus{z-index:3}
+#orbit-stars{background:#04070b!important;opacity:1!important;filter:none!important;isolation:isolate;overflow:hidden}
+#orbit-stars::before{display:block!important;content:"";position:absolute;inset:0;background-image:var(--carina-photo,none);background-size:cover;background-position:center;background-repeat:no-repeat;filter:none!important;opacity:1!important;z-index:0;}
+#orbit-stars .celestial-twinkle{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;animation:zoTwinkle var(--period,5.4s) ease-in-out infinite;animation-delay:var(--phase,0s);will-change:opacity;z-index:1;}
+#orbit-stars .major-star{position:absolute;width:calc(2px * var(--s,1));height:calc(2px * var(--s,1));margin:-1px 0 0 -1px;border-radius:50%;background:radial-gradient(circle,#fffdf6 0%,#fff7dc 38%,rgba(255,246,212,.58) 60%,rgba(255,246,212,0) 100%);box-shadow:0 0 calc(6px * var(--s,1)) rgba(255,243,209,.65),0 0 calc(14px * var(--s,1)) rgba(206,228,255,.18);opacity:.68;pointer-events:none;animation:zoMajorPulse calc(4.6s + var(--s,1) * 1.3s) ease-in-out infinite;animation-delay:var(--phase,0s);z-index:2;}
+#orbit-stars .meteor{position:absolute;width:132px;height:1.8px;border-radius:999px;opacity:0;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(223,243,255,.24) 42%,rgba(255,244,213,.92) 88%,#fffdf4);transform-origin:100% 50%;filter:drop-shadow(0 0 5px rgba(255,240,201,.35));pointer-events:none;z-index:2;}
+#orbit-stars .meteor::after{content:'';position:absolute;right:-1px;top:-1.1px;width:3.6px;height:3.6px;border-radius:50%;background:#fff7df;box-shadow:0 0 8px rgba(255,244,213,.82);}
+@keyframes zoTwinkle{0%,100%{opacity:.07}20%{opacity:.16}45%{opacity:.32}70%{opacity:.18}82%{opacity:.11}}
+@keyframes zoMajorPulse{0%,100%{opacity:.44;transform:scale(1)}32%{opacity:.78;transform:scale(1.08)}54%{opacity:1;transform:scale(1.18)}78%{opacity:.62;transform:scale(1.04)}}
+@media(prefers-reduced-motion:reduce){#orbit-stars .celestial-twinkle,#orbit-stars .major-star{animation:none!important;opacity:.34}#orbit-stars .meteor{display:none}}
+/* Static photograph and registered dust light map: illumination only, no drift or scaling. */
+#orbit-stars::before,#orbit-stars::after{
+ transform:none!important;will-change:auto;
+}
+#orbit-stars::before{animation:none!important;opacity:.48!important;}
+#orbit-stars::after{
+ animation:carinaLivingDust 39s ease-in-out infinite;
+ opacity:.035;will-change:opacity;
+}
+@keyframes carinaLivingDust{
+ 0%,100%{opacity:.018}28%{opacity:.04}53%{opacity:.06}76%{opacity:.028}
+}
+/* The globe remains the focal point; dim the background behind its usual centre. */
+#orbit-stars .carina-focus-shade{
+ position:absolute;inset:0;z-index:0;pointer-events:none;
+ background:radial-gradient(ellipse at 50% 51%,rgba(3,6,9,.40) 0%,rgba(3,6,9,.22) 40%,rgba(3,6,9,.07) 77%);
+}
+#orbit-stars .celestial-twinkle{z-index:1}
+#orbit-stars .major-star,#orbit-stars .meteor{z-index:2}
+@media(prefers-reduced-motion:reduce){
+ #orbit-stars::before,#orbit-stars::after{animation:none!important;transform:none;will-change:auto}
+ #orbit-stars::after{opacity:.035}
+}
+
+/* Photo-registered illumination, not movement. The original dust image is shared by all layers. */
+#orbit-stars .carina-shimmer{
+ position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;
+ mix-blend-mode:screen;mask-repeat:no-repeat;mask-mode:alpha;
+ mask-size:cover;mask-position:center;animation:carinaRegionalGlow 48s linear infinite;
+}
+#orbit-stars .carina-shimmer.glow-west{mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%222976%22%20height%3D%221440%22%20viewBox%3D%220%200%201000%20483.871%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22white%22%2F%3E%3Cstop%20offset%3D%22.36%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.88%22%2F%3E%3Cstop%20offset%3D%22.68%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.38%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22white%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Cellipse%20cx%3D%22270%22%20cy%3D%22155%22%20rx%3D%22145%22%20ry%3D%22135%22%20fill%3D%22url%28%23g%29%22%2F%3E%3C%2Fsvg%3E");animation-delay:3s;}
+#orbit-stars .carina-shimmer.gloss-east{
+ mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%222976%22%20height%3D%221440%22%20viewBox%3D%220%200%201000%20483.871%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22white%22%2F%3E%3Cstop%20offset%3D%22.36%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.88%22%2F%3E%3Cstop%20offset%3D%22.68%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.38%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22white%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Cellipse%20cx%3D%22757%22%20cy%3D%22213%22%20rx%3D%22155%22%20ry%3D%22106%22%20fill%3D%22url%28%23g%29%22%2F%3E%3C%2Fsvg%3E"),linear-gradient(108deg,transparent 36%,rgba(0,0,0,.10) 43%,rgba(0,0,0,.78) 49%,#000 51%,rgba(0,0,0,.15) 57%,transparent 64%);
+ mask-size:cover,280% 100%;mask-position:center,100% center;mask-repeat:no-repeat,no-repeat;mask-composite:intersect;
+ animation:carinaFilamentGloss 48s linear infinite;animation-delay:19s;
+}
+#orbit-stars .carina-shimmer.glow-south{mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%222976%22%20height%3D%221440%22%20viewBox%3D%220%200%201000%20483.871%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22white%22%2F%3E%3Cstop%20offset%3D%22.36%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.88%22%2F%3E%3Cstop%20offset%3D%22.68%22%20stop-color%3D%22white%22%20stop-opacity%3D%22.38%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22white%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Cellipse%20cx%3D%22335%22%20cy%3D%22380%22%20rx%3D%22145%22%20ry%3D%22104%22%20fill%3D%22url%28%23g%29%22%2F%3E%3C%2Fsvg%3E");animation-delay:35s;}
+@keyframes carinaRegionalGlow{
+ 0%{opacity:0;animation-timing-function:ease-in-out}5%{opacity:.34;animation-timing-function:ease-in-out}13%,100%{opacity:0}
+}
+@keyframes carinaFilamentGloss{
+ 0%{opacity:0;mask-position:center,100% center}
+ 2.2%{opacity:.34}7.5%{opacity:.34}11.7%{opacity:0;mask-position:center,0% center}
+ 100%{opacity:0;mask-position:center,0% center}
+}
+@media(prefers-reduced-motion:reduce){#orbit-stars .carina-shimmer{animation:none!important;opacity:0!important}}
+#orbit-stars::after,#orbit-stars .carina-shimmer{content:"";position:absolute;inset:0;background:var(--carina-dust,none) center/cover no-repeat;mix-blend-mode:screen;pointer-events:none}
+#orbit-stars::before,#orbit-stars::after,#orbit-stars .carina-shimmer{background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
+#orbit-stars::before{opacity:.48!important}
+#orbit-stars[data-paused="true"] *,#orbit-stars[data-paused="true"]::before,#orbit-stars[data-paused="true"]::after{animation-play-state:paused!important}
