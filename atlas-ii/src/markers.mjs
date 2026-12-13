@@ -20,7 +20,7 @@ export function buildCanonMarkers(canon){
  return markers;
 }
 
-export function layoutCanonMarkers(markers,project,viewport,zoom,selected=null,previous=new Map(),measure=(name)=>name.length*7){
+export function layoutCanonMarkers(markers,project,viewport,zoom,selected=null,previous=new Map(),measure=(name)=>name.length*7,obstacles=[]){
  const {w,h}=viewport,margin=6,placed=[],next=new Map();
  const ordered=markers.slice().sort((a,b)=>(b.id===selected?1000:b.priority)-(a.id===selected?1000:a.priority)||a.id.localeCompare(b.id));
  const overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
@@ -28,7 +28,7 @@ export function layoutCanonMarkers(markers,project,viewport,zoom,selected=null,p
   const p=project(m.point);
   if(!p||p.z<0.10||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<margin||p.x>w-margin||p.y<margin||p.y>h-margin)continue;
   const isSelected=m.id===selected;
-  if(!isSelected&&zoom<m.minZoom)continue;
+  if(!isSelected&&zoom<m.minZoom-(previous.has(m.id)?.12:0))continue;
   const width=Math.min(w-2*margin,Math.max(44,measure(m.name)+27)),height=30;
   if(width<44)continue;
   const offsets=[[0,-23],[0,23],[width/2+12,0],[-width/2-12,0],[0,-56],[0,56]];
@@ -36,7 +36,7 @@ export function layoutCanonMarkers(markers,project,viewport,zoom,selected=null,p
   const candidates=last!==undefined&&offsets[last]?[last,...offsets.map((_,i)=>i).filter(i=>i!==last)]:offsets.map((_,i)=>i);
   for(const k of candidates){
    const [dx,dy]=offsets[k],rect={x:p.x+dx-width/2,y:p.y+dy-height/2,w:width,h:height};
-   if(rect.x<margin||rect.y<margin||rect.x+width>w-margin||rect.y+height>h-margin||placed.some(v=>overlap(rect,v.rect)))continue;
+   if(rect.x<margin||rect.y<margin||rect.x+width>w-margin||rect.y+height>h-margin||placed.some(v=>overlap(rect,v.rect))||obstacles.some(v=>overlap(rect,v)))continue;
    placed.push({marker:m,point:p,rect,offset:k,opacity:Math.min(1,(p.z-0.10)/0.16)*(isSelected?1:Math.min(1,(zoom-m.minZoom+0.20)/0.20))});
    next.set(m.id,k);break;
   }
