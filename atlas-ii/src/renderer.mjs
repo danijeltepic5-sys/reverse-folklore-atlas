@@ -1,4 +1,5 @@
 import {lensBasis} from "./cinematic.mjs";
+import {buildSurfaceTile,sharedCornerRelief} from "./surface.mjs";
 export const vertexShader=`
 attribute vec3 aPoint;
 attribute vec3 aColor;
@@ -35,18 +36,41 @@ varying mediump vec3 vNormal;
 varying mediump vec3 vWorld;
 varying mediump vec4 vSurface;
 uniform float uDetail;
-float grain(vec3 p){
- vec3 v=fract(p*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);
+uniform sampler2D uSurfaceTile;
+vec3 surfacePigment(vec3 p,vec3 n){
+ vec3 w=abs(n);w*=w;w*=w;w/=max(.001,w.x+w.y+w.z);
+ return texture2D(uSurfaceTile,p.yz*22.0).rgb*w.x
+      +texture2D(uSurfaceTile,p.xz*22.0).rgb*w.y
+      +texture2D(uSurfaceTile,p.xy*22.0).rgb*w.z;
 }
 void main(){
  vec3 n=normalize(vNormal),world=normalize(vWorld);
  float land=step(.5,vSurface.z),relief=vSurface.w;
- float light=.81+.19*max(0.0,dot(n,normalize(vec3(-.3,.5,1.0))));
+ vec3 sun=normalize(vec3(-.3,.5,1.0));
+ vec3 shadedNormal=n;
+ #ifdef ATLAS_DERIVATIVES
+ // Differentiate the continuous relief field, not categorical cell colors.
+ // Visual normal only: the geometry, camera and picking stay identical.
+ vec3 reliefPoint=n*(1.0+relief*.009);
+ vec3 slope=cross(dFdx(reliefPoint),dFdy(reliefPoint));
+ float slopeLen=length(slope);
+ if(slopeLen>0.0){
+  slope/=slopeLen;
+  if(dot(slope,n)<0.0)slope=-slope;
+  shadedNormal=normalize(mix(n,slope,land*.60*uDetail));
+ }
+ #endif
+ float light=.81+.19*max(0.0,dot(n,sun));
+ light+=land*.24*(dot(shadedNormal,sun)-dot(n,sun));
  float rim=pow(1.0-max(0.0,n.z),3.0);
  vec3 col=vColor*light;
- // World-fixed, subtle pigment variation; no invented terrain elevations.
- float pigment=grain(floor(world*160.0))-.5;
- col+=vec3(pigment*.035*uDetail)*(0.5+0.5*land);
+ // Mipmapped world-fixed texture: continuous triplanar blending, no longitude seam.
+ // Uniform zoom branch avoids texture samples at planetary scale.
+ if(uDetail>.005){
+  vec3 pigment=surfacePigment(world,world)-vec3(.5);
+  float detail=(pigment.r*.10+pigment.g*.08+pigment.b*.045)*uDetail;
+  col*=1.0+detail*mix(.20,1.0,land);
+ }
  col=mix(col,col*vec3(1.06,1.035,.96),land*relief*.32);
  col=mix(col,vec3(.36,.48,.51),rim*.075);
  // Each triangle fan's outer edge has a constant geographic classification.
@@ -82,9 +106,9 @@ export function makePackedGeometry(mesh,palette,canon){
  const count=mesh.cells.reduce((s,c)=>s+c.cornerIds.length*3,0),buffer=new ArrayBuffer(count*20),f=new DataView(buffer),b=new Uint8Array(buffer);
  const rgb=s=>{if(/^#[0-9a-f]{6}$/i.test(s))return [1,3,5].map(i=>parseInt(s.slice(i,i+2),16));const m=s.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);if(m)return m.slice(1).map(Number);throw Error("Unsupported palette "+s);};
  const owner=canon?.world.owners,province=canon?.world.provinceOwners,land=canon?.land,relief=canon?.relief;
- let offset=0;const boundaries=[0,0,0,0];
+ let offset=0;const boundaries=[0,0,0,0],cornerRelief=sharedCornerRelief(mesh,canon);
  for(const c of mesh.cells){
-  const id=c.id,color=rgb(palette[id]),isLand=land?land[id]:1,h=Math.max(0,Math.min(255,Math.round((relief?.[id]??0)*255)));
+  const id=c.id,color=rgb(palette[id]),isLand=land?land[id]:1,h=isLand?Math.max(0,Math.min(255,Math.round((relief?.[id]??0)*255))):0;
   for(let k=0;k<c.cornerIds.length;k++){
    const n=c.neighbors[k];
    const edge=land&&land[id]!==land[n]?1:owner&&owner[id]!==owner[n]?2:province&&province[id]!==province[n]?3:0;
@@ -92,7 +116,7 @@ export function makePackedGeometry(mesh,palette,canon){
    const pts=[c.center,mesh.corners[c.cornerIds[k]],mesh.corners[c.cornerIds[(k+1)%c.cornerIds.length]]];
    for(let j=0;j<3;j++){
     const p=pts[j];for(let d=0;d<3;d++)f.setFloat32(offset+d*4,p[d],true);
-    b.set(color,offset+12);b[offset+16]=j===0?255:0;b[offset+17]=edge;b[offset+18]=isLand?255:0;b[offset+19]=h;offset+=20;
+    b.set(color,offset+12);b[offset+16]=j===0?255:0;b[offset+17]=edge;b[offset+18]=isLand?255:0;b[offset+19]=j===0?h:Math.round(cornerRelief[c.cornerIds[(k+j-1)%c.cornerIds.length]]*255);offset+=20;
    }
   }
  }
@@ -106,11 +130,19 @@ export function createCanonRenderer(canvas,mesh,palette,canon){
  const derivatives=gl.getExtension('OES_standard_derivatives');
  const vs=shader(gl.VERTEX_SHADER,vertexShader),fs=shader(gl.FRAGMENT_SHADER,(derivatives?'#extension GL_OES_standard_derivatives : enable\n#define ATLAS_DERIVATIVES 1\n':'')+fragmentShader),program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);
  const data=makePackedGeometry(mesh,palette,canon),count=data.count,buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data.buffer,gl.STATIC_DRAW);
- const attrs=["aPoint","aColor","aSurface"].map(x=>gl.getAttribLocation(program,x)),uniforms=Object.fromEntries(["uView","uScale","uLens","uRight","uUp","uForward","uDetail"].map(x=>[x,gl.getUniformLocation(program,x)]));
+ const attrs=["aPoint","aColor","aSurface"].map(x=>gl.getAttribLocation(program,x)),uniforms=Object.fromEntries(["uView","uScale","uLens","uRight","uUp","uForward","uDetail","uSurfaceTile"].map(x=>[x,gl.getUniformLocation(program,x)]));
  gl.useProgram(program);for(const a of attrs)gl.enableVertexAttribArray(a);gl.vertexAttribPointer(attrs[0],3,gl.FLOAT,false,20,0);gl.vertexAttribPointer(attrs[1],3,gl.UNSIGNED_BYTE,true,20,12);gl.vertexAttribPointer(attrs[2],4,gl.UNSIGNED_BYTE,true,20,16);
+ const texture=gl.createTexture();
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,128,128,0,gl.RGBA,gl.UNSIGNED_BYTE,buildSurfaceTile());
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.generateMipmap(gl.TEXTURE_2D);gl.uniform1i(uniforms.uSurfaceTile,0);
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.frontFace(gl.CCW);gl.clearColor(0,0,0,0);
  let lost=false;canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;canvas.dispatchEvent(new Event("atlasrenderlost"));});canvas.addEventListener("webglcontextrestored",()=>canvas.dispatchEvent(new Event("atlasrenderrestore")));
- return {triangles:count/3,bufferBytes:data.buffer.byteLength,draw(m,l){
+ return {triangles:count/3,bufferBytes:data.buffer.byteLength,surfaceTextureBytes:87380,draw(m,l){
   if(lost)return;
   const b=lensBasis(l);gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix3fv(uniforms.uView,false,new Float32Array([m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]]));
