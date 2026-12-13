@@ -2,12 +2,13 @@ name: Atlas WebGL Test
 on:
   push:
     branches: [atlas-testing]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   browser-test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -46,13 +47,24 @@ jobs:
           mkdir -p atlas-test-results
           python -m http.server 8765 --bind 127.0.0.1 > atlas-test-results/server.log 2>&1 &
           python - <<'PY'
-          import json, time, hashlib
+          import json, time, hashlib, urllib.request
           from pathlib import Path
           from playwright.sync_api import sync_playwright
 
           out = Path('atlas-test-results')
           report = {'webgl': {}, 'views': [], 'checkout': json.loads((out/'files.json').read_text())}
           try:
+              # Verify HTTP bytes independently of Chromium's bounded inspector cache.
+              for attempt in range(20):
+                  try:
+                      with urllib.request.urlopen('http://127.0.0.1:8765/index.html', timeout=30) as r:
+                          body = r.read()
+                          report['http_file'] = {'status': r.status, 'bytes': len(body), 'sha256': hashlib.sha256(body).hexdigest(), 'content_type': r.headers.get('Content-Type')}
+                          report['http_file']['matches_checkout'] = any(f['filename'] == 'index.html' and f['sha256'] == report['http_file']['sha256'] for f in report['checkout']['files'])
+                      break
+                  except Exception as e:
+                      report['http_file'] = {'error': str(e)}
+                      time.sleep(0.5)
               with sync_playwright() as p:
                   browser = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
                   probe = browser.new_page()
@@ -74,10 +86,10 @@ jobs:
                       ctx = browser.new_context(viewport={'width':w,'height':h}, is_mobile=name=='mobile', has_touch=name=='mobile', service_workers='block')
                       def guard(route):
                           url = route.request.url
-                          if url.startswith('http://127.0.0.1:8765/'):
+                          if url.startswith(('http://127.0.0.1:8765/', 'data:', 'blob:http://127.0.0.1:8765/')):
                               route.continue_()
                           else:
-                              result['blocked_external'].append(url.split('?')[0])
+                              result['blocked_external'].append(url.split('?')[0][:500])
                               route.abort()
                       ctx.route('**/*', guard)
                       ctx.add_init_script('''window.__atlasGL=[]; const original = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext=function(type,...args){const c=original.call(this,type,...args);if(c && /^webgl|^experimental-webgl/.test(type)) window.__atlasGL.push(type);return c;}''')
@@ -89,18 +101,23 @@ jobs:
                           response = page.goto('http://127.0.0.1:8765/index.html', wait_until='domcontentloaded', timeout=120000)
                           result['http_status'] = response.status if response else None
                           if response:
-                              body = response.body()
-                              result['http_body_bytes'] = len(body)
-                              result['http_body_sha256'] = hashlib.sha256(body).hexdigest()
                               result['http_content_type'] = response.headers.get('content-type')
-                              result['http_first_400_bytes'] = body[:400].decode('utf-8','replace')
-                          page.wait_for_timeout(12000)
+                          page.wait_for_timeout(15000)
+                      except Exception as e:
+                          result['errors'].append('navigation: ' + str(e))
+                      # Each diagnostic is independent: failure must not skip screenshots.
+                      try:
                           result['atlas_contexts'] = page.evaluate('window.__atlasGL || []')
                           result['title'] = page.title()
-                          result['document'] = page.evaluate('''() => ({readyState: document.readyState, scripts: document.scripts.length, canvases: document.querySelectorAll('canvas').length, bodyText: document.body?.innerText?.slice(0, 500), bodyChildren: document.body?.children.length})''')
-                          page.screenshot(path=str(out / (name+'.png')), timeout=120000)
+                          result['document'] = page.evaluate('''() => ({readyState: document.readyState, scripts: document.scripts.length, canvases: Array.from(document.querySelectorAll('canvas'), c => ({width:c.width,height:c.height,id:c.id})), bodyText: document.body?.innerText?.slice(0, 500), bodyChildren: document.body?.children.length})''')
                       except Exception as e:
-                          result['errors'].append(str(e))
+                          result['errors'].append('document inspection: ' + str(e))
+                      try:
+                          page.screenshot(path=str(out / (name+'.png')), timeout=120000)
+                          result['screenshot_saved'] = True
+                      except Exception as e:
+                          result['screenshot_saved'] = False
+                          result['errors'].append('screenshot: ' + str(e))
                       finally:
                           ctx.close()
                   browser.close()
@@ -109,7 +126,9 @@ jobs:
               print(json.dumps(report,indent=2))
           if not all(report['webgl'].get(k) for k in ('webgl','webgl2')):
               raise SystemExit('WebGL capability test failed')
-          if len(report['views']) != 2 or any(not v.get('atlas_contexts') or v.get('errors') or v.get('http_status') != 200 for v in report['views']):
+          if not report.get('http_file', {}).get('matches_checkout'):
+              raise SystemExit('HTTP file verification failed')
+          if len(report['views']) != 2 or any(not v.get('atlas_contexts') or v.get('errors') or v.get('http_status') != 200 or not v.get('screenshot_saved') for v in report['views']):
               raise SystemExit('Atlas startup needs inspection')
           PY
       - name: Save screenshots and report
