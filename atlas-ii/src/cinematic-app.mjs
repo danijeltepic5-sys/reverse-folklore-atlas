@@ -3,6 +3,7 @@ import {buildCanonMarkers,layoutCanonMarkers} from "./markers.mjs";
 import {cinematicLens,lensRay,projectLens,stepCinematicZoom} from "./cinematic.mjs";
 import {viewOrientation,transformView,transformWorld,rotateView,rollView,sphericalBlend} from "./orientation.mjs";
 import {createCanonRenderer} from "./renderer.mjs";
+import {destinationDetails,routePoints,projectedRoute} from "./destinations.mjs";
 const $=id=>document.getElementById(id),canvas=$("map"),measure=document.createElement("canvas").getContext("2d");
 const [GEOGRAPHY,WORLD]=await Promise.all(["legacy-geography","legacy-world"].map(async name=>{const r=await fetch(new URL("../data/"+name+".json",import.meta.url));if(!r.ok)throw Error("Cannot load "+name);return r.json();}));
 const canon=loadLegacyGeography(GEOGRAPHY,WORLD),{mesh,world,countries,locations}=canon,markers=buildCanonMarkers(canon);
@@ -19,7 +20,16 @@ catch(error){
 let orientation=viewOrientation(-.9,.48),zoom=1,targetZoom=1,velocity=0,edgeBlend=0,edgeTarget=0,selected=null,prev=new Map(),frame=0,last=0,view=null,focus=null,anchor=null,shown=[],activePointer=null;
 const pointers=new Map();
 let gesture=false,pinch=null,dragVelocity=null,coast=null,zoomCoast=0,zoomSample=null,zoomCoastAfter=0;
-const layer=$("markers"),markerEls=new Map();
+const layer=$("markers"),markerEls=new Map(),routeLayer=$("routes"),routeEls=new Map(),routeGeometry=[...canon.routes.values()].map(route=>({route,points:routePoints(canon,route)}));
+let currentDestination=null;
+function drawRoutes(project,w,h){
+ if(!routeLayer)return;routeLayer.setAttribute("viewBox","0 0 "+w+" "+h);
+ for(const {route,points} of routeGeometry){let el=routeEls.get(route.id);if(!el){el=document.createElementNS("http://www.w3.org/2000/svg","path");el.setAttribute("class","atlas-route "+(route.status==="proposed"?"is-proposed":""));routeLayer.append(el);routeEls.set(route.id,el);}
+  const relevant=currentDestination===route.from||currentDestination===route.to;
+  const d=(relevant&&zoom>=2.4||zoom>=5)?projectedRoute(points,project,{w,h}):"";
+  el.setAttribute("d",d);el.style.opacity=d?(relevant?"1":".65"):"0";
+ }
+}
 const getLens=()=>cinematicLens(view.w,view.h,zoom,{edgeBlend});
 const stageRect=()=>canvas.getBoundingClientRect();
 function request(){if(!frame)frame=requestAnimationFrame(draw);}
@@ -51,6 +61,7 @@ function draw(t){
  frame=0;if(!view)return;const dt=last?clamp(t-last,1,50):16;last=t;updateCamera(t,dt);const l=getLens(),{w,h}=view;
  renderer.draw(orientation,l);
  const project=p=>{const q=projectLens(transformView(orientation,p),l);return q?{x:w/2+q.x*l.r,y:h/2-q.y*l.r,z:q.z}:null;};
+ drawRoutes(project,w,h);
  // Reserve actual occupied UI rectangles, not hardcoded desktop coordinates.
  const rect=stageRect(),obstacles=[];
  for(const el of [$("dossier"),$("zoomControls")])if(!el.hidden){const r=el.getBoundingClientRect();if(r.width&&r.height)obstacles.push({x:r.left-rect.left-4,y:r.top-rect.top-4,w:r.width+8,h:r.height+8});}
@@ -58,7 +69,7 @@ function draw(t){
  const result=layoutCanonMarkers(markers,project,{w,h},zoom,selected,prev,s=>measure.measureText(s).width,obstacles);prev=result.previous;shown=result.placed;
  const current=new Set(shown.map(p=>p.marker.id));
  for(const [id,el] of markerEls)if(!current.has(id)){el.style.opacity="0";el.style.pointerEvents="none";el.tabIndex=-1;el.setAttribute("aria-hidden","true");}
- for(const p of shown){let el=markerEls.get(p.marker.id);if(!el){el=document.createElement("button");el.type="button";el.className="marker";el.dataset.marker=p.marker.id;el.textContent=p.marker.name;el.onclick=()=>selectMarker(p.marker,true);layer.append(el);markerEls.set(p.marker.id,el);}
+ for(const p of shown){let el=markerEls.get(p.marker.id);if(!el){el=document.createElement("button");el.type="button";el.className="marker marker--"+p.marker.type;el.dataset.marker=p.marker.id;el.textContent=p.marker.name;el.onclick=()=>selectMarker(p.marker,true);layer.append(el);markerEls.set(p.marker.id,el);}
   el.style.left=p.rect.x+"px";el.style.top=p.rect.y+"px";el.style.width=p.rect.w+"px";el.style.height=p.rect.h+"px";el.style.setProperty("--accent",p.marker.color);el.style.opacity=String(p.opacity);const clickable=p.opacity>=.65;
   el.style.pointerEvents=clickable?"auto":"none";el.tabIndex=clickable?0:-1;if(clickable)el.removeAttribute("aria-hidden");else el.setAttribute("aria-hidden","true");el.setAttribute("aria-pressed",String(selected===p.marker.id));}
  if(focus||coast||zoomCoast||zoom!==targetZoom||edgeBlend!==edgeTarget)request();else last=0;
@@ -70,18 +81,33 @@ function focusMarker(m){
  request();
 }
 function link(parent,label,url){if(!url)return;let u;try{u=new URL(url);}catch{return;}if(u.origin!=="https://reverse-folklore.forumotion.me")return;const a=document.createElement("a");a.href=u.href;a.target="_blank";a.rel="noopener";a.textContent=label;parent.append(a);}
-function selectMarker(m,focus){
- selected=m.id;const d=$("dossier"),heading=$("name"),body=$("info"),actions=$("actions");body.replaceChildren();actions.replaceChildren();
- const rec=m.type==="state"?countries.get(m.recordId):locations.get(m.recordId);heading.textContent=rec.name;
- const p=document.createElement("p");p.textContent=m.type==="state"?[rec.government,rec.leader].filter(Boolean).join(" · "):rec.description||rec.kind;body.append(p);
- if(m.type==="state"){link(actions,"Open state map",m.mapUrl);const seats=markers.filter(x=>x.type==="location"&&[...canon.provinces.values()].some(p=>p.country===rec.id&&p.seat===x.name));for(const x of seats){const b=document.createElement("button");b.textContent=x.name;b.onclick=()=>selectMarker(x,true);actions.append(b);}}
- else {link(actions,"Open location",rec.url);link(actions,"Open city map",m.mapUrl);for(const x of locations.values())if(x.parent===rec.id){const b=document.createElement("button");b.textContent=x.name;b.onclick=()=>{heading.textContent=x.name;body.textContent=x.description||x.kind;actions.replaceChildren();link(actions,"Open location",x.url);const back=document.createElement("button");back.textContent="Back to "+rec.name;back.onclick=()=>selectMarker(m,false);actions.append(back);};actions.append(b);}}
- d.hidden=false;
- if(focus)focusMarker(m);
- request();
+function action(parent,label,onClick){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=onClick;parent.append(b);return b;}
+function paragraph(parent,text,cls){if(!text)return;const p=document.createElement("p");p.textContent=text;if(cls)p.className=cls;parent.append(p);}
+function openLocation(id){
+ const details=destinationDetails(canon,id),{record,path,children,routes,root}=details;
+ currentDestination=root.id;selected="location:"+root.id;
+ const d=$("dossier"),body=$("info"),actions=$("actions");$("name").textContent=record.name;body.replaceChildren();actions.replaceChildren();
+ if(path.length>1){const nav=document.createElement("div");nav.className="atlas-breadcrumbs";nav.setAttribute("aria-label","Location hierarchy");for(const p of path.slice(0,-1))action(nav,p.name+" ›",()=>openLocation(p.id));body.append(nav);}
+ paragraph(body,record.description||record.kind);
+ link(actions,"Open location",record.url);
+ if(record.id===root.id){const m=markers.find(x=>x.recordId===root.id&&x.type==="location");link(actions,"Open city map",m?.mapUrl);}
+ if(children.length){paragraph(body,"Explore this location","atlas-section-label");const childList=document.createElement("div");childList.className="atlas-child-list";for(const child of children)action(childList,child.name,()=>openLocation(child.id));body.append(childList);}
+ if(routes.length){paragraph(body,"Transport connections","atlas-section-label");for(const route of routes){paragraph(body,route.name+" · "+route.status,"atlas-route-note");if(route.other)action(actions,"View "+route.other.name,()=>{const m=markers.find(x=>x.type==="location"&&x.recordId===route.other.id);if(m)selectMarker(m,true);else openLocation(route.other.id);});}}
+ d.hidden=false;request();
 }
-
-function close(){selected=null;$("dossier").hidden=true;request();}
+function selectMarker(m,shouldFocus){
+ selected=m.id;
+ if(m.type==="state"){
+  currentDestination=null;const d=$("dossier"),body=$("info"),actions=$("actions"),rec=countries.get(m.recordId);$("name").textContent=rec.name;body.replaceChildren();actions.replaceChildren();
+  paragraph(body,[rec.government,rec.leader].filter(Boolean).join(" · "));
+  link(actions,"Open state map",m.mapUrl);
+  const seats=markers.filter(x=>x.type==="location"&&[...canon.provinces.values()].some(p=>p.country===rec.id&&p.seat===x.name));
+  if(seats.length){paragraph(body,"Principal settlements","atlas-section-label");const childList=document.createElement("div");childList.className="atlas-child-list";for(const x of seats)action(childList,x.name,()=>selectMarker(x,true));body.append(childList);}
+  d.hidden=false;
+ }else openLocation(m.recordId);
+ if(shouldFocus)focusMarker(m);request();
+}
+function close(){currentDestination=null;selected=null;$("dossier").hidden=true;request();}
 for(const m of markers.filter(m=>m.type==="state")){const b=document.createElement("button");b.textContent=m.name;b.style.setProperty("--accent",m.color);b.onclick=()=>selectMarker(m,true);$("states").append(b);}
 $("close").onclick=close;
 function changeZoom(f,x,y,source="button"){
