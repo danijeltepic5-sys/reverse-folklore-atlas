@@ -58,8 +58,13 @@ jobs:
           raw=s.encode('utf-8')
           sha=hashlib.sha256(raw).hexdigest()
           if sha!='967713d481c2dc2593a4b04c7bbe59f4167b8ab5196b7b9c6aeadb5c3f8ada2b': raise SystemExit('Candidate checksum mismatch')
+          # Keep the verified phase III build intact until its digest passes.
+          controls = "<style id=\"rf-popup-controls\">\n#iae-lab #destination-close,#iae-lab #office-close{\n  box-sizing:border-box;min-width:32px;min-height:32px;font-size:19px;\n  touch-action:manipulation;transition:filter .14s ease,box-shadow .14s ease\n}\n#iae-lab #destination-close:focus-visible,#iae-lab #office-close:focus-visible{\n  outline:2px solid #fff1bc;outline-offset:2px\n}\n@media(hover:hover){\n  #iae-lab #destination-close:hover,#iae-lab #office-close:hover{filter:brightness(1.25)}\n}\n@media(pointer:coarse),(max-width:800px){\n  #iae-lab #destination-close,#iae-lab #office-close{min-width:44px;min-height:44px}\n  #iae-lab #destination-heading{right:54px}\n}\n#iae-lab #destination-close:active,#iae-lab #office-close:active{filter:brightness(.82)}\n@media(prefers-reduced-motion:reduce){\n  #iae-lab #destination-close,#iae-lab #office-close{transition:none}\n}\n</style>"
+          if s.count('</style></head><body><main id="iae-lab">') != 1: raise SystemExit('Missing popup style anchor')
+          raw=s.replace('</style></head><body><main id="iae-lab">','</style>'+controls+'</head><body><main id="iae-lab">',1).encode('utf-8')
+          sha=hashlib.sha256(raw).hexdigest()
           p.write_bytes(raw)
-          Path('atlas-test-results/candidate.json').write_text(json.dumps({'baseline_sha256':expected,'candidate_sha256':sha,'candidate_bytes':len(raw),'changes':['restore native terminal layer','expose descent selector','separate mobile controls','read-only QA state hook','map legacy Valenthir docks to actual shipping terminal','identify departure explicitly','local camera depression 55 degrees','compact mobile medallions and 44px terminal targets','visible selected terminal and keyboard focus','stable marker node reuse','city label collision bounds','selected city remains visible','adaptive anchored windows','screen-aware bounded terminal layout','reserve city labels and visible controls','stable relative slots','correct mobile centered medallion dimensions']},indent=2))
+          Path('atlas-test-results/candidate.json').write_text(json.dumps({'baseline_sha256':expected,'candidate_sha256':sha,'candidate_bytes':len(raw),'changes':['responsive popup close buttons','restore native terminal layer','expose descent selector','separate mobile controls','read-only QA state hook','map legacy Valenthir docks to actual shipping terminal','identify departure explicitly','local camera depression 55 degrees','compact mobile medallions and 44px terminal targets','visible selected terminal and keyboard focus','stable marker node reuse','city label collision bounds','selected city remains visible','adaptive anchored windows','screen-aware bounded terminal layout','reserve city labels and visible controls','stable relative slots','correct mobile centered medallion dimensions']},indent=2))
           PY
       - name: Check terminal stability during simulated pans
         run: |
@@ -171,6 +176,22 @@ jobs:
                   except Exception as e:
                       entry['action_error']=str(e)[:1500]
                   try:
+                      if label in ('04-city-marker','05-station','06-port','06b-ship-selection'):
+                          ids = ['destination-card','destination-close'] if label=='04-city-marker' else ['transport-popup','office-close']
+                          page.wait_for_function('''([cardId,closeId,minSize]) => {
+                              const card=document.getElementById(cardId), close=document.getElementById(closeId);
+                              if(!card || !close || !card.checkVisibility({opacityProperty:true,visibilityProperty:true})) return false;
+                              const r=card.getBoundingClientRect(), b=close.getBoundingClientRect();
+                              if(r.width<card.offsetWidth-1 || r.height<card.offsetHeight-1 ||
+                                 b.width<minSize-0.5 || b.height<minSize-0.5) return false;
+                              for(let el=card;el;el=el.parentElement){
+                                if(Number(getComputedStyle(el).opacity)<.95 ||
+                                   el.getAnimations().some(a=>a.playState==='running' && Number.isFinite(a.effect.getTiming().iterations))) return false;
+                              }
+                              return card.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)) &&
+                                     close.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2));
+                          }''',arg=ids+[44 if touch else 32],timeout=30000)
+                          entry['popup_ready']=True
                       entry['state']=atlas_state(page)
                       if check: entry['observed_expected']=bool(check(entry['state']))
                   except Exception as e: entry['state_error']=str(e)[:1500]
@@ -206,7 +227,9 @@ jobs:
               def close_panels():
                   for sel in ['#destination-dialog #destination-close','#transport-popup #office-close','#rf2-ticket .rf2-close']:
                       l=page.locator(sel)
-                      if l.count() and l.first.is_visible(): click(l.first)
+                      if l.count() and l.first.is_visible():
+                          click(l.first)
+                          l.first.wait_for(state='hidden',timeout=12000)
               stage('01-overview',check=lambda s: s['zoom'] is not None)
               stage('02-realm-descent',focus_realm,12000,lambda s:s['zoom'] is not None and s['zoom']>3)
               stage('03-local-camera',lambda:choose_mode('local'),8000,lambda s:s['mode']=='local' and s['edgeCinematic'] is False and sum(x*x for x in s['lens'][1:])**0.5 < 0.65 and clear_layout(s))
