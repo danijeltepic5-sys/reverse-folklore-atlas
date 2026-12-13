@@ -13,6 +13,30 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Inspect checked-out files
+        run: |
+          mkdir -p atlas-test-results
+          git log -1 --format='%H %s' > atlas-test-results/checkout.txt
+          git ls-tree -rl HEAD >> atlas-test-results/checkout.txt
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path('.')
+          records = []
+          for f in sorted(root.iterdir()):
+              if f.is_file():
+                  data = f.read_bytes()
+                  record = {'filename': f.name, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
+                  if f.suffix.lower() == '.html':
+                      record['first_400_bytes'] = data[:400].decode('utf-8', 'replace')
+                      record['last_160_bytes'] = data[-160:].decode('utf-8', 'replace')
+                  records.append(record)
+          expected = 'bfaf4f7e00c4f1de4e903df3571f3e861ece132e4df218acb57edd5dd8521843'
+          index = next((r for r in records if r['filename'] == 'index.html'), None)
+          report = {'files': records, 'expected_2_5_1_bytes': 24027019, 'expected_2_5_1_sha256': expected, 'index_matches_2_5_1': bool(index and index['sha256'] == expected)}
+          Path('atlas-test-results/files.json').write_text(json.dumps(report, indent=2))
+          print(json.dumps(report, indent=2))
+          PY
       - name: Install browser
         run: |
           pip install playwright==1.51.0
@@ -22,12 +46,12 @@ jobs:
           mkdir -p atlas-test-results
           python -m http.server 8765 --bind 127.0.0.1 > atlas-test-results/server.log 2>&1 &
           python - <<'PY'
-          import json, time
+          import json, time, hashlib
           from pathlib import Path
           from playwright.sync_api import sync_playwright
 
           out = Path('atlas-test-results')
-          report = {'webgl': {}, 'views': []}
+          report = {'webgl': {}, 'views': [], 'checkout': json.loads((out/'files.json').read_text())}
           try:
               with sync_playwright() as p:
                   browser = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
@@ -45,9 +69,9 @@ jobs:
                       }''', kind)
                   probe.close()
                   for name, w, h in [('desktop',1440,900),('mobile',390,844)]:
-                      result = {'view':name,'errors':[],'blocked_external':[]}
+                      result = {'view':name,'errors':[],'blocked_external':[],'console':[], 'failed_requests':[]}
                       report['views'].append(result)
-                      ctx = browser.new_context(viewport={'width':w,'height':h}, is_mobile=name=='mobile', has_touch=name=='mobile')
+                      ctx = browser.new_context(viewport={'width':w,'height':h}, is_mobile=name=='mobile', has_touch=name=='mobile', service_workers='block')
                       def guard(route):
                           url = route.request.url
                           if url.startswith('http://127.0.0.1:8765/'):
@@ -59,12 +83,21 @@ jobs:
                       ctx.add_init_script('''window.__atlasGL=[]; const original = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext=function(type,...args){const c=original.call(this,type,...args);if(c && /^webgl|^experimental-webgl/.test(type)) window.__atlasGL.push(type);return c;}''')
                       page = ctx.new_page()
                       page.on('pageerror', lambda e: result['errors'].append(str(e)))
+                      page.on('console', lambda m: result['console'].append({'type':m.type,'text':m.text[:1000]}) if len(result['console']) < 100 else None)
+                      page.on('requestfailed', lambda r: result['failed_requests'].append({'url':r.url.split('?')[0], 'failure':r.failure}) if len(result['failed_requests']) < 100 else None)
                       try:
                           response = page.goto('http://127.0.0.1:8765/index.html', wait_until='domcontentloaded', timeout=120000)
                           result['http_status'] = response.status if response else None
+                          if response:
+                              body = response.body()
+                              result['http_body_bytes'] = len(body)
+                              result['http_body_sha256'] = hashlib.sha256(body).hexdigest()
+                              result['http_content_type'] = response.headers.get('content-type')
+                              result['http_first_400_bytes'] = body[:400].decode('utf-8','replace')
                           page.wait_for_timeout(12000)
                           result['atlas_contexts'] = page.evaluate('window.__atlasGL || []')
                           result['title'] = page.title()
+                          result['document'] = page.evaluate('''() => ({readyState: document.readyState, scripts: document.scripts.length, canvases: document.querySelectorAll('canvas').length, bodyText: document.body?.innerText?.slice(0, 500), bodyChildren: document.body?.children.length})''')
                           page.screenshot(path=str(out / (name+'.png')), timeout=120000)
                       except Exception as e:
                           result['errors'].append(str(e))
