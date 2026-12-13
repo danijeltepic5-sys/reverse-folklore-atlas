@@ -2,6 +2,7 @@ import {lensBasis} from "./cinematic.mjs";
 export const vertexShader=`
 attribute vec3 aPoint;
 attribute vec3 aColor;
+attribute vec4 aSurface;
 uniform mat3 uView;
 uniform vec2 uScale;
 uniform vec3 uLens;
@@ -10,6 +11,8 @@ uniform vec3 uUp;
 uniform vec3 uForward;
 varying vec3 vColor;
 varying vec3 vNormal;
+varying vec3 vWorld;
+varying vec4 vSurface;
 void main(){
  vec3 p=uView*aPoint;
  float k=uLens.x;
@@ -22,15 +25,40 @@ void main(){
  }
  vColor=aColor;
  vNormal=p;
+ vWorld=aPoint;
+ vSurface=aSurface;
 }`;
 export const fragmentShader=`
 precision mediump float;
 varying vec3 vColor;
 varying vec3 vNormal;
+varying vec3 vWorld;
+varying vec4 vSurface;
+uniform float uDetail;
+float grain(vec3 p){
+ vec3 v=fract(p*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);
+}
 void main(){
- vec3 n=normalize(vNormal);
- float light=0.80+0.20*max(0.0,dot(n,normalize(vec3(-0.3,0.5,1.0))));
- gl_FragColor=vec4(vColor*light,1.0);
+ vec3 n=normalize(vNormal),world=normalize(vWorld);
+ float land=step(.5,vSurface.z),relief=vSurface.w;
+ float light=.81+.19*max(0.0,dot(n,normalize(vec3(-.3,.5,1.0))));
+ float rim=pow(1.0-max(0.0,n.z),3.0);
+ vec3 col=vColor*light;
+ // World-fixed, subtle pigment variation; no invented terrain elevations.
+ float pigment=grain(floor(world*160.0))-.5;
+ col+=vec3(pigment*.035*uDetail)*(0.5+0.5*land);
+ col=mix(col,col*vec3(1.06,1.035,.96),land*relief*.32);
+ col=mix(col,vec3(.36,.48,.51),rim*.075);
+ // Each triangle fan's outer edge has a constant geographic classification.
+ float kind=vSurface.y*255.0;
+ float width=mix(.045,.018,uDetail);
+ #ifdef ATLAS_DERIVATIVES
+ width=clamp(fwidth(vSurface.x)*1.1,.008,.22);
+ #endif
+ float edge=(1.0-smoothstep(width*.2,width*1.7,vSurface.x))*step(.5,kind);
+ vec3 ink=kind<1.5?vec3(.14,.24,.23):vec3(.78,.66,.43);
+ col=mix(col,ink,edge*(kind<1.5?.62:.82));
+ gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }`;
 export function makeRenderGeometry(mesh,palette){
  const data=new Float32Array(mesh.cells.reduce((s,c)=>s+c.cornerIds.length*18,0));let offset=0;
@@ -47,21 +75,46 @@ export function makeRenderGeometry(mesh,palette){
  }
  return data;
 }
-export function createCanonRenderer(canvas,mesh,palette){
+
+// Packed 20-byte vertex: XYZ float32, RGB uint8 + padding, edge distance,
+// boundary kind (0 none / 1 coast / 2 country / 3 province), land and relief.
+export function makePackedGeometry(mesh,palette,canon){
+ const count=mesh.cells.reduce((s,c)=>s+c.cornerIds.length*3,0),buffer=new ArrayBuffer(count*20),f=new DataView(buffer),b=new Uint8Array(buffer);
+ const rgb=s=>{if(/^#[0-9a-f]{6}$/i.test(s))return [1,3,5].map(i=>parseInt(s.slice(i,i+2),16));const m=s.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);if(m)return m.slice(1).map(Number);throw Error("Unsupported palette "+s);};
+ const owner=canon?.world.owners,province=canon?.world.provinceOwners,land=canon?.land,relief=canon?.relief;
+ let offset=0;const boundaries=[0,0,0,0];
+ for(const c of mesh.cells){
+  const id=c.id,color=rgb(palette[id]),isLand=land?land[id]:1,h=Math.max(0,Math.min(255,Math.round((relief?.[id]??0)*255)));
+  for(let k=0;k<c.cornerIds.length;k++){
+   const n=c.neighbors[k];
+   const edge=land&&land[id]!==land[n]?1:owner&&owner[id]!==owner[n]?2:province&&province[id]!==province[n]?3:0;
+   boundaries[edge]++;
+   const pts=[c.center,mesh.corners[c.cornerIds[k]],mesh.corners[c.cornerIds[(k+1)%c.cornerIds.length]]];
+   for(let j=0;j<3;j++){
+    const p=pts[j];for(let d=0;d<3;d++)f.setFloat32(offset+d*4,p[d],true);
+    b.set(color,offset+12);b[offset+16]=j===0?255:0;b[offset+17]=edge;b[offset+18]=isLand?255:0;b[offset+19]=h;offset+=20;
+   }
+  }
+ }
+ return {buffer,count,boundaries};
+}
+
+export function createCanonRenderer(canvas,mesh,palette,canon){
  const gl=canvas.getContext("webgl",{alpha:true,antialias:true,depth:true,preserveDrawingBuffer:false});
  if(!gl)throw Error("WebGL is unavailable on this device");
  function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
- const vs=shader(gl.VERTEX_SHADER,vertexShader),fs=shader(gl.FRAGMENT_SHADER,fragmentShader),program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);
- const data=makeRenderGeometry(mesh,palette),count=data.length/6,buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
- const attrs=["aPoint","aColor"].map(x=>gl.getAttribLocation(program,x)),uniforms=Object.fromEntries(["uView","uScale","uLens","uRight","uUp","uForward"].map(x=>[x,gl.getUniformLocation(program,x)]));
- gl.useProgram(program);for(let i=0;i<2;i++){gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],3,gl.FLOAT,false,24,i*12);}
+ const derivatives=gl.getExtension('OES_standard_derivatives');
+ const vs=shader(gl.VERTEX_SHADER,vertexShader),fs=shader(gl.FRAGMENT_SHADER,(derivatives?'#extension GL_OES_standard_derivatives : enable\n#define ATLAS_DERIVATIVES 1\n':'')+fragmentShader),program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);
+ const data=makePackedGeometry(mesh,palette,canon),count=data.count,buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data.buffer,gl.STATIC_DRAW);
+ const attrs=["aPoint","aColor","aSurface"].map(x=>gl.getAttribLocation(program,x)),uniforms=Object.fromEntries(["uView","uScale","uLens","uRight","uUp","uForward","uDetail"].map(x=>[x,gl.getUniformLocation(program,x)]));
+ gl.useProgram(program);for(const a of attrs)gl.enableVertexAttribArray(a);gl.vertexAttribPointer(attrs[0],3,gl.FLOAT,false,20,0);gl.vertexAttribPointer(attrs[1],3,gl.UNSIGNED_BYTE,true,20,12);gl.vertexAttribPointer(attrs[2],4,gl.UNSIGNED_BYTE,true,20,16);
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.frontFace(gl.CCW);gl.clearColor(0,0,0,0);
  let lost=false;canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;canvas.dispatchEvent(new Event("atlasrenderlost"));});canvas.addEventListener("webglcontextrestored",()=>canvas.dispatchEvent(new Event("atlasrenderrestore")));
- return {triangles:count/3,draw(m,l){
+ return {triangles:count/3,bufferBytes:data.buffer.byteLength,draw(m,l){
   if(lost)return;
   const b=lensBasis(l);gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix3fv(uniforms.uView,false,new Float32Array([m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]]));
   gl.uniform2f(uniforms.uScale,2*l.r/l.w,2*l.r/l.h);gl.uniform3f(uniforms.uLens,l.k,l.qx,l.qy);
-  gl.uniform3fv(uniforms.uRight,b.x);gl.uniform3fv(uniforms.uUp,b.y);gl.uniform3fv(uniforms.uForward,b.d);gl.drawArrays(gl.TRIANGLES,0,count);
+  gl.uniform1f(uniforms.uDetail,Math.min(1,Math.max(0,(l.zoom-1)/4)));gl.uniform3fv(uniforms.uRight,b.x);gl.uniform3fv(uniforms.uUp,b.y);gl.uniform3fv(uniforms.uForward,b.d);gl.drawArrays(gl.TRIANGLES,0,count);
  }};
 }
