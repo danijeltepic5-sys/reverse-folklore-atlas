@@ -14,6 +14,19 @@
 .atlas-route-note{border-left:2px dashed #b99d69;padding-left:8px;font-size:12px;color:#dfcfa8}
 @media(prefers-reduced-motion:reduce){.atlas-route{transition:none}}
 
+
+/* Compact, consistent icon hierarchy. Only opacity animates; camera tracking is exact. */
+.marker{left:0;top:0;display:flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid #bd9f65a6;border-bottom:2px solid var(--accent,#ae9870);border-radius:5px;background:linear-gradient(150deg,#35483af5,#12251ff5);box-shadow:0 3px 8px #0008;color:#f7e8c5;font:600 12px Georgia,serif;min-width:44px;overflow:hidden}
+.marker-glyph{flex:none;width:16px;text-align:center;color:#e9c98d;font-size:17px;line-height:1}
+.marker-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.marker--state{background:linear-gradient(155deg,#53323e,#202f2a);border-color:#d0ae76;letter-spacing:.025em}
+.marker--state .marker-glyph{color:#f1d5a0}
+.marker[aria-pressed=true]{background:linear-gradient(140deg,#81505c,#4c303b);outline:1px solid #efd3a0}
+@media(hover:hover){.marker:hover{border-color:#f2d89c;background:#435b45}}
+#dossier{background:linear-gradient(145deg,#51333f,#263d31 62%,#182a24);border-color:#c5aa73;border-radius:9px}
+#actions a,#actions button,.atlas-child-list button{min-height:40px}
+.zoom button{min-width:44px;min-height:44px}
+
 </style></head><body><main><header><h1>Imperial Atlas II</h1><small>Cinematic preview · not live</small></header><nav id="states" aria-label="Sovereign states"></nav><section class="stage"><canvas id="map" tabindex="0" aria-label="Globe. Drag to rotate, pinch or scroll to zoom."></canvas><svg id="routes" aria-hidden="true"></svg><div id="markers"></div><p id="renderStatus" hidden role="status" style="position:absolute;top:8px;left:12px;background:#20342d;padding:8px"></p><div class="zoom" id="zoomControls"><button id="out" aria-label="Zoom out">−</button><button id="reset">Reset</button><button id="in" aria-label="Zoom in">+</button></div><section id="dossier" hidden aria-label="Location details"><button id="close" aria-label="Close details">×</button><h2 id="name"></h2><div id="info"></div><div id="actions"></div></section></section></main><script type="module">
 // Legacy world adapter: original cell identities, center positions, adjacency and political ownership.
 // Dual boundaries reconstructed from quantized centers; original textured terrain is not replaced here.
@@ -144,14 +157,17 @@ function sphericalBlend(a,b,t){
 const vertexShader=`
 attribute vec3 aPoint;
 attribute vec3 aColor;
+attribute vec4 aSurface;
 uniform mat3 uView;
 uniform vec2 uScale;
 uniform vec3 uLens;
 uniform vec3 uRight;
 uniform vec3 uUp;
 uniform vec3 uForward;
-varying vec3 vColor;
-varying vec3 vNormal;
+varying mediump vec3 vColor;
+varying mediump vec3 vNormal;
+varying mediump vec3 vWorld;
+varying mediump vec4 vSurface;
 void main(){
  vec3 p=uView*aPoint;
  float k=uLens.x;
@@ -164,15 +180,40 @@ void main(){
  }
  vColor=aColor;
  vNormal=p;
+ vWorld=aPoint;
+ vSurface=aSurface;
 }`;
 const fragmentShader=`
 precision mediump float;
-varying vec3 vColor;
-varying vec3 vNormal;
+varying mediump vec3 vColor;
+varying mediump vec3 vNormal;
+varying mediump vec3 vWorld;
+varying mediump vec4 vSurface;
+uniform float uDetail;
+float grain(vec3 p){
+ vec3 v=fract(p*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);
+}
 void main(){
- vec3 n=normalize(vNormal);
- float light=0.80+0.20*max(0.0,dot(n,normalize(vec3(-0.3,0.5,1.0))));
- gl_FragColor=vec4(vColor*light,1.0);
+ vec3 n=normalize(vNormal),world=normalize(vWorld);
+ float land=step(.5,vSurface.z),relief=vSurface.w;
+ float light=.81+.19*max(0.0,dot(n,normalize(vec3(-.3,.5,1.0))));
+ float rim=pow(1.0-max(0.0,n.z),3.0);
+ vec3 col=vColor*light;
+ // World-fixed, subtle pigment variation; no invented terrain elevations.
+ float pigment=grain(floor(world*160.0))-.5;
+ col+=vec3(pigment*.035*uDetail)*(0.5+0.5*land);
+ col=mix(col,col*vec3(1.06,1.035,.96),land*relief*.32);
+ col=mix(col,vec3(.36,.48,.51),rim*.075);
+ // Each triangle fan's outer edge has a constant geographic classification.
+ float kind=vSurface.y*255.0;
+ float width=mix(.045,.018,uDetail);
+ #ifdef ATLAS_DERIVATIVES
+ width=clamp(fwidth(vSurface.x)*1.1,.008,.22);
+ #endif
+ float edge=(1.0-smoothstep(width*.2,width*1.7,vSurface.x))*step(.5,kind);
+ vec3 ink=kind<1.5?vec3(.14,.24,.23):vec3(.78,.66,.43);
+ col=mix(col,ink,edge*(kind<1.5?.62:.82));
+ gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }`;
 function makeRenderGeometry(mesh,palette){
  const data=new Float32Array(mesh.cells.reduce((s,c)=>s+c.cornerIds.length*18,0));let offset=0;
@@ -189,22 +230,47 @@ function makeRenderGeometry(mesh,palette){
  }
  return data;
 }
-function createCanonRenderer(canvas,mesh,palette){
+
+// Packed 20-byte vertex: XYZ float32, RGB uint8 + padding, edge distance,
+// boundary kind (0 none / 1 coast / 2 country / 3 province), land and relief.
+function makePackedGeometry(mesh,palette,canon){
+ const count=mesh.cells.reduce((s,c)=>s+c.cornerIds.length*3,0),buffer=new ArrayBuffer(count*20),f=new DataView(buffer),b=new Uint8Array(buffer);
+ const rgb=s=>{if(/^#[0-9a-f]{6}$/i.test(s))return [1,3,5].map(i=>parseInt(s.slice(i,i+2),16));const m=s.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);if(m)return m.slice(1).map(Number);throw Error("Unsupported palette "+s);};
+ const owner=canon?.world.owners,province=canon?.world.provinceOwners,land=canon?.land,relief=canon?.relief;
+ let offset=0;const boundaries=[0,0,0,0];
+ for(const c of mesh.cells){
+  const id=c.id,color=rgb(palette[id]),isLand=land?land[id]:1,h=Math.max(0,Math.min(255,Math.round((relief?.[id]??0)*255)));
+  for(let k=0;k<c.cornerIds.length;k++){
+   const n=c.neighbors[k];
+   const edge=land&&land[id]!==land[n]?1:owner&&owner[id]!==owner[n]?2:province&&province[id]!==province[n]?3:0;
+   boundaries[edge]++;
+   const pts=[c.center,mesh.corners[c.cornerIds[k]],mesh.corners[c.cornerIds[(k+1)%c.cornerIds.length]]];
+   for(let j=0;j<3;j++){
+    const p=pts[j];for(let d=0;d<3;d++)f.setFloat32(offset+d*4,p[d],true);
+    b.set(color,offset+12);b[offset+16]=j===0?255:0;b[offset+17]=edge;b[offset+18]=isLand?255:0;b[offset+19]=h;offset+=20;
+   }
+  }
+ }
+ return {buffer,count,boundaries};
+}
+
+function createCanonRenderer(canvas,mesh,palette,canon){
  const gl=canvas.getContext("webgl",{alpha:true,antialias:true,depth:true,preserveDrawingBuffer:false});
  if(!gl)throw Error("WebGL is unavailable on this device");
  function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
- const vs=shader(gl.VERTEX_SHADER,vertexShader),fs=shader(gl.FRAGMENT_SHADER,fragmentShader),program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);
- const data=makeRenderGeometry(mesh,palette),count=data.length/6,buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
- const attrs=["aPoint","aColor"].map(x=>gl.getAttribLocation(program,x)),uniforms=Object.fromEntries(["uView","uScale","uLens","uRight","uUp","uForward"].map(x=>[x,gl.getUniformLocation(program,x)]));
- gl.useProgram(program);for(let i=0;i<2;i++){gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],3,gl.FLOAT,false,24,i*12);}
+ const derivatives=gl.getExtension('OES_standard_derivatives');
+ const vs=shader(gl.VERTEX_SHADER,vertexShader),fs=shader(gl.FRAGMENT_SHADER,(derivatives?'#extension GL_OES_standard_derivatives : enable\n#define ATLAS_DERIVATIVES 1\n':'')+fragmentShader),program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);
+ const data=makePackedGeometry(mesh,palette,canon),count=data.count,buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data.buffer,gl.STATIC_DRAW);
+ const attrs=["aPoint","aColor","aSurface"].map(x=>gl.getAttribLocation(program,x)),uniforms=Object.fromEntries(["uView","uScale","uLens","uRight","uUp","uForward","uDetail"].map(x=>[x,gl.getUniformLocation(program,x)]));
+ gl.useProgram(program);for(const a of attrs)gl.enableVertexAttribArray(a);gl.vertexAttribPointer(attrs[0],3,gl.FLOAT,false,20,0);gl.vertexAttribPointer(attrs[1],3,gl.UNSIGNED_BYTE,true,20,12);gl.vertexAttribPointer(attrs[2],4,gl.UNSIGNED_BYTE,true,20,16);
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.frontFace(gl.CCW);gl.clearColor(0,0,0,0);
  let lost=false;canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;canvas.dispatchEvent(new Event("atlasrenderlost"));});canvas.addEventListener("webglcontextrestored",()=>canvas.dispatchEvent(new Event("atlasrenderrestore")));
- return {triangles:count/3,draw(m,l){
+ return {triangles:count/3,bufferBytes:data.buffer.byteLength,draw(m,l){
   if(lost)return;
   const b=lensBasis(l);gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix3fv(uniforms.uView,false,new Float32Array([m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]]));
   gl.uniform2f(uniforms.uScale,2*l.r/l.w,2*l.r/l.h);gl.uniform3f(uniforms.uLens,l.k,l.qx,l.qy);
-  gl.uniform3fv(uniforms.uRight,b.x);gl.uniform3fv(uniforms.uUp,b.y);gl.uniform3fv(uniforms.uForward,b.d);gl.drawArrays(gl.TRIANGLES,0,count);
+  gl.uniform1f(uniforms.uDetail,Math.min(1,Math.max(0,(l.zoom-1)/4)));gl.uniform3fv(uniforms.uRight,b.x);gl.uniform3fv(uniforms.uUp,b.y);gl.uniform3fv(uniforms.uForward,b.d);gl.drawArrays(gl.TRIANGLES,0,count);
  }};
 }
 
@@ -219,13 +285,13 @@ function buildCanonMarkers(canon){
  const cityMaps={f9:"https://reverse-folklore.forumotion.me/h15-londra-interactive",f37:"https://reverse-folklore.forumotion.me/h17-nortfall-interactive",f50:"https://reverse-folklore.forumotion.me/h19-guild-state-of-karanthia"};
  for(const c of countries.values()){
   const ids=[];for(let i=0;i<world.owners.length;i++)if(world.owners[i]===c.id)ids.push(i);
-  const p=centroid(ids);if(p)markers.push({id:"state:"+c.id,type:"state",recordId:c.id,name:c.short,point:p,color:c.color,priority:100,minZoom:0.7,mapUrl:stateMaps[c.short]||null});
+  const p=centroid(ids);if(p)markers.push({id:"state:"+c.id,type:"state",symbol:"♜",recordId:c.id,name:c.short,point:p,color:c.color,priority:100,minZoom:0.7,mapUrl:stateMaps[c.short]||null});
  }
  for(const x of locations.values()){
   if(x.parent)continue;const point=coordinate(x);if(!point)continue;
   const seat=[...provinces.values()].find(p=>p.seat===x.name);
   const capital=Boolean(seat)||["capital","former-capital"].includes(x.kind);
-  markers.push({id:"location:"+x.id,type:"location",recordId:x.id,name:x.name,point,color:seat?countries.get(seat.country).color:"#c8b48a",priority:capital?80:x.kind==="village"?35:20,minZoom:capital?2.2:x.kind==="village"?5:7,mapUrl:cityMaps[x.source]||null});
+  markers.push({id:"location:"+x.id,type:"location",symbol:capital?"◆":x.kind==="village"?"•":"◇",recordId:x.id,name:x.name,point,color:seat?countries.get(seat.country).color:"#c8b48a",priority:capital?80:x.kind==="village"?35:20,minZoom:capital?2.2:x.kind==="village"?5:7,mapUrl:cityMaps[x.source]||null});
  }
  return markers;
 }
@@ -239,15 +305,15 @@ function layoutCanonMarkers(markers,project,viewport,zoom,selected=null,previous
   if(!p||p.z<0.10||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<margin||p.x>w-margin||p.y<margin||p.y>h-margin)continue;
   const isSelected=m.id===selected;
   if(!isSelected&&zoom<m.minZoom-(previous.has(m.id)?.12:0))continue;
-  const width=Math.min(w-2*margin,Math.max(44,measure(m.name)+27)),height=30;
+  const width=Math.min(w-2*margin,Math.max(44,measure(m.name)+42)),height=38;
   if(width<44)continue;
-  const offsets=[[0,-23],[0,23],[width/2+12,0],[-width/2-12,0],[0,-56],[0,56]];
+  const offsets=[[0,-27],[0,27],[width/2+12,0],[-width/2-12,0],[0,-56],[0,56]];
   const last=previous.get(m.id);
   const candidates=last!==undefined&&offsets[last]?[last,...offsets.map((_,i)=>i).filter(i=>i!==last)]:offsets.map((_,i)=>i);
   for(const k of candidates){
    const [dx,dy]=offsets[k],rect={x:p.x+dx-width/2,y:p.y+dy-height/2,w:width,h:height};
    if(rect.x<margin||rect.y<margin||rect.x+width>w-margin||rect.y+height>h-margin||placed.some(v=>overlap(rect,v.rect))||obstacles.some(v=>overlap(rect,v)))continue;
-   placed.push({marker:m,point:p,rect,offset:k,opacity:Math.min(1,(p.z-0.10)/0.16)*(isSelected?1:Math.min(1,(zoom-m.minZoom+0.20)/0.20))});
+   placed.push({marker:m,point:p,rect,offset:k,opacity:Math.min(1,(p.z-0.10)/0.16)*(isSelected?1:Math.max(0,Math.min(1,(zoom-m.minZoom+0.20)/0.20)))});
    next.set(m.id,k);break;
   }
  }
@@ -296,7 +362,7 @@ const palette=mesh.cells.map(c=>{const i=c.id,owner=countries.get(world.owners[i
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=x=>x*x*(3-2*x),reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 let renderer;
-try{renderer=createCanonRenderer(canvas,mesh,palette);}
+try{renderer=createCanonRenderer(canvas,mesh,palette,canon);}
 catch(error){
  const status=$("renderStatus");status.hidden=false;status.textContent="Cinematic graphics could not initialize on this device. ";
  const a=document.createElement("a");a.href="https://github.com/danijeltepic5-sys/reverse-folklore-atlas/blob/atlas-ii/atlas-ii/canon-preview.html";a.textContent="Canvas preview file";status.append(a);
@@ -350,12 +416,12 @@ function draw(t){
  // Reserve actual occupied UI rectangles, not hardcoded desktop coordinates.
  const rect=stageRect(),obstacles=[];
  for(const el of [$("dossier"),$("zoomControls")])if(!el.hidden){const r=el.getBoundingClientRect();if(r.width&&r.height)obstacles.push({x:r.left-rect.left-4,y:r.top-rect.top-4,w:r.width+8,h:r.height+8});}
- measure.font="12px Georgia";
+ measure.font="600 12px Georgia";
  const result=layoutCanonMarkers(markers,project,{w,h},zoom,selected,prev,s=>measure.measureText(s).width,obstacles);prev=result.previous;shown=result.placed;
  const current=new Set(shown.map(p=>p.marker.id));
  for(const [id,el] of markerEls)if(!current.has(id)){el.style.opacity="0";el.style.pointerEvents="none";el.tabIndex=-1;el.setAttribute("aria-hidden","true");}
- for(const p of shown){let el=markerEls.get(p.marker.id);if(!el){el=document.createElement("button");el.type="button";el.className="marker marker--"+p.marker.type;el.dataset.marker=p.marker.id;el.textContent=p.marker.name;el.onclick=()=>selectMarker(p.marker,true);layer.append(el);markerEls.set(p.marker.id,el);}
-  el.style.left=p.rect.x+"px";el.style.top=p.rect.y+"px";el.style.width=p.rect.w+"px";el.style.height=p.rect.h+"px";el.style.setProperty("--accent",p.marker.color);el.style.opacity=String(p.opacity);const clickable=p.opacity>=.65;
+ for(const p of shown){let el=markerEls.get(p.marker.id);if(!el){el=document.createElement("button");el.type="button";el.className="marker marker--"+p.marker.type;el.dataset.marker=p.marker.id;const glyph=document.createElement("span");glyph.className="marker-glyph";glyph.textContent=p.marker.symbol;glyph.setAttribute("aria-hidden","true");const label=document.createElement("span");label.className="marker-label";label.textContent=p.marker.name;el.append(glyph,label);el.setAttribute("aria-label",p.marker.name);el.onclick=()=>selectMarker(p.marker,true);layer.append(el);markerEls.set(p.marker.id,el);}
+  el.style.transform="translate3d("+p.rect.x+"px,"+p.rect.y+"px,0)";el.style.width=p.rect.w+"px";el.style.height=p.rect.h+"px";el.style.setProperty("--accent",p.marker.color);el.style.opacity=String(p.opacity);const clickable=p.opacity>=.65;
   el.style.pointerEvents=clickable?"auto":"none";el.tabIndex=clickable?0:-1;if(clickable)el.removeAttribute("aria-hidden");else el.setAttribute("aria-hidden","true");el.setAttribute("aria-pressed",String(selected===p.marker.id));}
  if(focus||coast||zoomCoast||zoom!==targetZoom||edgeBlend!==edgeTarget)request();else last=0;
 }
