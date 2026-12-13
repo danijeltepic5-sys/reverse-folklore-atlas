@@ -22,7 +22,7 @@ export async function mountCarina(sky,base){
  for(const [x,y,s,p] of majorStars){const star=add("major-star");star.style.left=x+"%";star.style.top=y+"%";star.style.setProperty("--s",s);star.style.setProperty("--phase",(-p)+"s");}
  function seeded(seed){return ()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;}
  for(const [g,seed] of [11,37,89,143].entries()){
-  const rand=seeded(seed),stars=add("celestial-twinkle"),paths=[];stars.style.setProperty("--period",(4.6+g*1.45)+"s");stars.style.setProperty("--phase",(-g*1.18-.35)+"s");
+  const rand=seeded(seed),stars=add("celestial-twinkle"),paths=[];stars.style.setProperty("--period",(4.6+g*1.45)+"s");stars.style.setProperty("--phase",(-g*1.18-.35)+"s");stars.style.opacity=(.14-g*.018).toFixed(3);
   for(let i=0;i<18;i++){const x=(rand()*1600).toFixed(2),y=(rand()*900).toFixed(2),r=(.42+rand()*.62).toFixed(2),warm=rand()>.62;
    if(rand()>.67)paths.push('<circle cx="'+x+'" cy="'+y+'" r="'+(Number(r)*2.8).toFixed(2)+'" fill="'+(warm?'#ffe8bf':'#d8ebff')+'" opacity=".06"/>');
    paths.push('<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+(warm?'#fff1d2':'#edf6ff')+'" opacity="'+(.5+rand()*.28).toFixed(2)+'"/>');}
@@ -37,7 +37,7 @@ export async function mountCarina(sky,base){
  }
  function sync(){sky.dataset.paused=String(document.hidden);if(document.hidden||reduced.matches){meteorAnimation?.cancel();clearTimeout(timer);}else schedule();}
  function dispose(){disposed=true;clearTimeout(timer);meteorAnimation?.cancel();document.removeEventListener("visibilitychange",sync);reduced.removeEventListener("change",sync);for(const u of urls)URL.revokeObjectURL(u);for(const n of nodes)n.remove();}
- document.addEventListener("visibilitychange",sync);reduced.addEventListener("change",sync);window.addEventListener("pagehide",e=>{if(!e.persisted)dispose();},{once:true});sync();
+ document.addEventListener("visibilitychange",sync);reduced.addEventListener("change",sync);function pageHide(e){if(!e.persisted){window.removeEventListener("pagehide",pageHide);dispose();}}window.addEventListener("pagehide",pageHide);sync();
  // Photo first, dust second, so graphics can initialize without waiting for the decorative overlay.
  for(const name of ["photo","dust"]){try{const image=await loadCarinaImage(name,base);if(disposed)break;const url=URL.createObjectURL(image);urls.push(url);sky.style.setProperty("--carina-"+name,'url("'+url+'")');sky.dataset[name]="loaded";}catch(error){sky.dataset[name]="unavailable";console.warn("Carina "+name,error);}}
  return dispose;
