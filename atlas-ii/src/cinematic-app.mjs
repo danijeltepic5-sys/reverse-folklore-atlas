@@ -65,12 +65,12 @@ function draw(t){
  // Reserve actual occupied UI rectangles, not hardcoded desktop coordinates.
  const rect=stageRect(),obstacles=[];
  for(const el of [$("dossier"),$("zoomControls")])if(!el.hidden){const r=el.getBoundingClientRect();if(r.width&&r.height)obstacles.push({x:r.left-rect.left-4,y:r.top-rect.top-4,w:r.width+8,h:r.height+8});}
- measure.font="12px Georgia";
+ measure.font="600 12px Georgia";
  const result=layoutCanonMarkers(markers,project,{w,h},zoom,selected,prev,s=>measure.measureText(s).width,obstacles);prev=result.previous;shown=result.placed;
  const current=new Set(shown.map(p=>p.marker.id));
  for(const [id,el] of markerEls)if(!current.has(id)){el.style.opacity="0";el.style.pointerEvents="none";el.tabIndex=-1;el.setAttribute("aria-hidden","true");}
- for(const p of shown){let el=markerEls.get(p.marker.id);if(!el){el=document.createElement("button");el.type="button";el.className="marker marker--"+p.marker.type;el.dataset.marker=p.marker.id;el.textContent=p.marker.name;el.onclick=()=>selectMarker(p.marker,true);layer.append(el);markerEls.set(p.marker.id,el);}
-  el.style.left=p.rect.x+"px";el.style.top=p.rect.y+"px";el.style.width=p.rect.w+"px";el.style.height=p.rect.h+"px";el.style.setProperty("--accent",p.marker.color);el.style.opacity=String(p.opacity);const clickable=p.opacity>=.65;
+ for(const p of shown){let el=markerEls.get(p.marker.id);if(!el){el=document.createElement("button");el.type="button";el.className="marker marker--"+p.marker.type;el.dataset.marker=p.marker.id;const glyph=document.createElement("span");glyph.className="marker-glyph";glyph.textContent=p.marker.symbol;glyph.setAttribute("aria-hidden","true");const label=document.createElement("span");label.className="marker-label";label.textContent=p.marker.name;el.append(glyph,label);el.setAttribute("aria-label",p.marker.name);el.onclick=()=>selectMarker(p.marker,true);layer.append(el);markerEls.set(p.marker.id,el);}
+  el.style.transform="translate3d("+p.rect.x+"px,"+p.rect.y+"px,0)";el.style.width=p.rect.w+"px";el.style.height=p.rect.h+"px";el.style.setProperty("--accent",p.marker.color);el.style.opacity=String(p.opacity);const clickable=p.opacity>=.65;
   el.style.pointerEvents=clickable?"auto":"none";el.tabIndex=clickable?0:-1;if(clickable)el.removeAttribute("aria-hidden");else el.setAttribute("aria-hidden","true");el.setAttribute("aria-pressed",String(selected===p.marker.id));}
  if(focus||coast||zoomCoast||zoom!==targetZoom||edgeBlend!==edgeTarget)request();else last=0;
 }
