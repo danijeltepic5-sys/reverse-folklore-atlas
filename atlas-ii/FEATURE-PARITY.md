@@ -34,3 +34,14 @@ Nation visibility is prioritized at global scale. Settlements appear progressive
 
 ## Test status
 Canonical adapter: full sphere graph validation, all source ownership retained, no claimed cells classified as water by the original climate raster. 36 marker layout cases across zooms 1–10, 360×460 and 900×650: focused state visible, zero label rectangle overlap. Mock canvas/DOM: state selection and animated focus, city/child selection, state and city links, dossier close, zoom/reset. No real-browser visual or performance certification, no live forum/Treasury verification. Never deploy this prototype as a production replacement.
+
+
+## Milestone: canonical cinematic rendering (Atlas II)
+- Canonical GitHub snapshot remains the authoritative input for this prototype: Lumenaria 44 claimed cells, Nortfall 7, Karanthia 19; 8 provinces, 47 locations, one proposed Londra–Lumenor railway. No change to any original location, affiliation or world revision. Seed-generation lab is separate, never a migration source.
+- `src/cinematic.mjs`: ports the original settled camera lens equations, 1×–5.5× local descent, 35° floor, 7.5× horizon easing, strength 200%, projection/inverse ray pairing and damped logarithmic zoom.
+- `src/orientation.mjs`: arbitrary-axis trackball rotation, orthonormal basis and roll. `src/cinematic-app.mjs` integrates state focus, cursor/central anchoring, two-finger pan/pinch/roll, drag coasting, zoom coasting, reduced-motion option and reset.
+- `src/renderer.mjs`: untextured WebGL prototype, single batched static mesh (61,440 triangles), exact same projection as markers and picking. NOT final relief/texture/cloud renderer.
+- `src/markers.mjs`: marker priority, hysteresis, non-overlapping layout, reserved space for open dossier and zoom controls; low-opacity/hidden buttons cannot receive pointer or keyboard input. Names still screen-space labels rather than final engraved surface typography.
+- Preview: `cinematic-preview.html` (offline bundle). Retain earlier Canvas preview independently. Rebuild with `node scripts/build-cinematic.mjs`; tests `node tests/cinematic.test.mjs`.
+- Checks actually run: 3,934 projection/ray inverse samples across three viewport sizes, 240 focus tests, 2,000 rotation cases, 61,440 canonical triangles verified outward winding, simulated WebGL/DOM interactions across all three states, pinch, roll, drag, zoom, selection and reset. Actual Chromium GPU verification was blocked (WebGL unavailable in the sandbox; repository network retrieval also blocked). No real-browser performance or visual acceptance claim.
+- Still pending exact legacy maximum zoom (preview capped at 12×), manual tilt UI, accurate relief picking and high-resolution terrain rendering, surface labels, transport/route animations, settlement hierarchy and full forum/administrative integration. Do not deploy to production.
