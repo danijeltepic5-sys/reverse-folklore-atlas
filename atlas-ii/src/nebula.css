@@ -3,7 +3,7 @@
 #orbit-stars *{pointer-events:none!important}
 .stage{background:#04070b;isolation:isolate}
 #map{position:relative;z-index:1;background:transparent}
-#markers{z-index:2}.zoom,#dossier,#renderStatus{z-index:3}
+#routes{z-index:2}#markers{z-index:3}.zoom,#dossier,#renderStatus{z-index:4}
 #orbit-stars{background:#04070b!important;opacity:1!important;filter:none!important;isolation:isolate;overflow:hidden}
 #orbit-stars::before{display:block!important;content:"";position:absolute;inset:0;background-image:var(--carina-photo,none);background-size:cover;background-position:center;background-repeat:no-repeat;filter:none!important;opacity:1!important;z-index:0;}
 #orbit-stars .celestial-twinkle{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;animation:zoTwinkle var(--period,5.4s) ease-in-out infinite;animation-delay:var(--phase,0s);will-change:opacity;z-index:1;}
