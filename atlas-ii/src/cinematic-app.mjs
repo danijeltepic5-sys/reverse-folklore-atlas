@@ -11,7 +11,7 @@ const palette=mesh.cells.map(c=>{const i=c.id,owner=countries.get(world.owners[i
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=x=>x*x*(3-2*x),reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 let renderer;
-try{renderer=createCanonRenderer(canvas,mesh,palette,canon);}
+try{renderer=createCanonRenderer(canvas,mesh,palette,canon,{overviewBase:document.getElementById('orbit-stars')?new URL('./assets/overview/',document.baseURI):null});}
 catch(error){
  const status=$("renderStatus");status.hidden=false;status.textContent="Cinematic graphics could not initialize on this device. ";
  const a=document.createElement("a");a.href="https://github.com/danijeltepic5-sys/reverse-folklore-atlas/blob/atlas-ii/atlas-ii/canon-preview.html";a.textContent="Canvas preview file";status.append(a);
@@ -59,7 +59,7 @@ function updateCamera(t,dt){
 }
 function draw(t){
  frame=0;if(!view)return;const dt=last?clamp(t-last,1,50):16;last=t;updateCamera(t,dt);const l=getLens(),{w,h}=view;
- renderer.draw(orientation,l);
+ renderer.draw(orientation,l,request);
  const project=p=>{const q=projectLens(transformView(orientation,p),l);return q?{x:w/2+q.x*l.r,y:h/2-q.y*l.r,z:q.z}:null;};
  drawRoutes(project,w,h);
  // Reserve actual occupied UI rectangles, not hardcoded desktop coordinates.
