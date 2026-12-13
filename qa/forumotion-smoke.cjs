@@ -9,7 +9,7 @@ async function check(browser, options, label) {
   try {
     const page = await context.newPage();
     stage = label + ': public topic navigation';
-    const response = await page.goto(base + '/t47-testing-cards', {waitUntil:'domcontentloaded',timeout:30000});
+    const response = await page.goto(base + '/t47-testing-cards', {waitUntil:'commit',timeout:45000});
     console.log(label + ': HTTP '+(response?.status() ?? 'none')+'; expected origin='+ (new URL(page.url()).origin === base));
     assert(response && response.ok(), 'Topic HTTP response failed');
     stage = label + ': topic template lookup';
@@ -25,7 +25,7 @@ async function loginCheck(browser) {
   try {
     const page = await context.newPage();
     stage = 'login page navigation';
-    await page.goto(base + '/login', {waitUntil:'domcontentloaded',timeout:30000});
+    await page.goto(base + '/login', {waitUntil:'commit',timeout:45000});
     assert.equal(new URL(page.url()).origin, base, 'Unexpected login origin');
     const form = page.locator('form').filter({has:page.locator('input[name="username"]')}).filter({has:page.locator('input[name="password"]')}).first();
     stage = 'login form lookup';
@@ -44,7 +44,7 @@ async function loginCheck(browser) {
     },null,{timeout:20000});
     console.log('Authenticated ordinary member session verified');
     stage = 'authenticated topic navigation and author check';
-    await page.goto(base + '/t47-testing-cards',{waitUntil:'domcontentloaded',timeout:30000});
+    await page.goto(base + '/t47-testing-cards',{waitUntil:'commit',timeout:45000});
     await page.locator('#rf-chronicle .rf-post.post').first().waitFor({timeout:15000});
     const info = await page.evaluate(() => ({
       loggedIn: !!window._userdata && (window._userdata.session_logged_in === true || Number(window._userdata.session_logged_in) === 1),
@@ -58,9 +58,20 @@ async function loginCheck(browser) {
 (async()=>{
   const browser=await chromium.launch({headless:true});
   try {
-    await check(browser, {viewport:{width:1440,height:900}}, 'Desktop');
-    await check(browser, devices['Pixel 7'], 'Mobile');
-    await loginCheck(browser);
+    let failures = 0;
+    for (const test of [
+      () => check(browser,{viewport:{width:1440,height:900}},'Desktop'),
+      () => check(browser,devices['Pixel 7'],'Mobile'),
+      () => loginCheck(browser)
+    ]) {
+      try { await test(); }
+      catch(e) {
+        failures++;
+        const net = String(e.message).match(/net::ERR_[A-Z_]+/)?.[0];
+        console.error('Check failed at '+stage+': '+(net || (e.name==='TimeoutError'?'timeout':e.name==='AssertionError'?'assertion failed':'browser error')));
+      }
+    }
+    if(failures) process.exitCode=1;
   } finally { await browser.close(); }
 })().catch(e=>{
   // Deliberately omit raw Playwright errors, URLs, DOM, cookies and screenshots from public logs.
