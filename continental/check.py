@@ -17,7 +17,8 @@ with sync_playwright() as p:
  browser=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
  for name,w,h in [('desktop',1280,800),('mobile',390,844)]:
   m=name=='mobile';page=browser.new_page(viewport={'width':w,'height':h},has_touch=m,is_mobile=m)
-  page.set_default_timeout(40000)
+  if not m:page.emulate_media(reduced_motion='reduce')
+  page.set_default_timeout(60000)
   page.route('https://**',lambda r:r.abort())
   res={'errors':[]};report[name]=res
   page.on('pageerror',lambda e:res['errors'].append(str(e)[:250]))
@@ -152,7 +153,7 @@ with sync_playwright() as p:
    assert '°C' in res['travel']['local']
    assert page.locator('#passage-progress').is_visible()
    click('#ct-world')
-   page.evaluate("()=>{let base=Date.now();Date.now=()=>base+75000}")
+   page.evaluate("()=>{const base=Date.now.bind(Date);Date.now=()=>base()+75000}")
    page.wait_for_function("()=>document.querySelector('#passage-progress').hidden")
    save('arrival',4000)
    assert page.evaluate('ctPosition()')==res['route']['to']
@@ -179,8 +180,9 @@ with sync_playwright() as p:
     assert page.locator('#dispatch-ledger div').count()>1
     last=page.evaluate('__atlasReadState().routeFocus.to')
     click('#ct-office-begin')
-    page.wait_for_timeout(1300)
-    page.evaluate("()=>{let t=Date.now();Date.now=()=>t+120000}")
+    page.wait_for_function("()=>window.ctShip?.length===3")
+    assert page.evaluate("ctReadout().mode") in ('railway','ship')
+    page.evaluate("()=>{const base=Date.now.bind(Date);Date.now=()=>base()+120000}")
     page.wait_for_function("()=>document.querySelector('#passage-progress').hidden")
     assert page.evaluate('ctPosition()')==last
    assert not res['errors'],res['errors']

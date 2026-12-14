@@ -41,7 +41,7 @@
  function seaPoint(now){
   const strength=$('relief').checked?Number($('strength').value):0;
   if(!sea||sea.trip!==trip||sea.strength!==strength){
-   const pts=tripSamples({from:trip.from.id,to:trip.to.id,mode:trip.mode},strength).map(q=>q.visual);
+   const pts=tripSamples({from:trip.from.id,to:trip.to.id,mode:trip.mode,maritime:trip.mode==='ship'},strength).map(q=>q.visual);
    if(pts.length<2)return null;
    const lens=[0];
    for(let i=1;i<pts.length;i++)lens.push(lens[i-1]+trKm(pts[i-1],pts[i]));
