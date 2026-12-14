@@ -64,13 +64,16 @@ with sync_playwright() as p:
    save('planner')
    assert page.locator('.ct-leg').count()>=1
    click('.ct-plan summary')
+   page.select_option('select[aria-label="Transport class"]','railway')
    click('.rf2-route-row:visible')
+   page.wait_for_function("()=>dispatchState().open&&dispatchState().kind==='station'",timeout=90000)
    save('quote')
-   assert page.locator('#ct-rf2-buy').is_enabled()
-   click('#rf2-ticket .rf2-close')
+   assert page.locator('#ct-office-begin').is_enabled()
+   assert page.locator('#office-routes .office-route[aria-pressed=true]').count()==1
+   click('#office-close')
    if m:click('.rf2-mobile button:text-is("Realms")')
    click('#rf2-realms .rf2-realm')
-   page.wait_for_function('()=>window.__atlasReadState().zoom>7.92',timeout=90000)
+   page.wait_for_function('()=>Math.abs(window.__atlasReadState().zoom-8)<.001',timeout=90000)
    save('londra',3200)
    res['near']=page.evaluate('ctReadout()')
    assert res['near']['height']=='0.04'
@@ -101,6 +104,8 @@ with sync_playwright() as p:
    save('ship')
    res['route']=page.evaluate('window.__atlasReadState().routeFocus')
    assert res['route']['mode']=='ship' and res['route']['to'] is not None
+   res['drawer']=page.evaluate('''()=>{const q=id=>document.getElementById(id).getBoundingClientRect(),b=q('transport-popup'),c=q('cv'),s=dispatchState(),p=s.points.find(x=>x.id===48);return {top:b.top-c.top,left:b.left-c.left,width:b.width,height:b.height,x:p?.x,y:p?.y,covered:p&&p.x>=b.left-c.left&&p.x<=b.right-c.left&&p.y>=b.top-c.top&&p.y<=b.bottom-c.top}}''')
+   assert res['drawer']['covered']==False
    click('#ct-office-begin')
    page.wait_for_function("()=>+document.querySelector('#passage-track').getAttribute('aria-valuenow')>0")
    save('departure')
