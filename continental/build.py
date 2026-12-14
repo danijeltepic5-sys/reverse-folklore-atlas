@@ -54,6 +54,13 @@ patch('RF2_setup();request();',"""RF2_setup();
 continentalPlan($('rf2-ticket'));
 })();
 request();""")
+patch('</head><body><main id="iae-lab">','<style>'+(here/'passage.css').read_text()+'</style></head><body><main id="iae-lab">')
+patch("continentalPlan($('rf2-ticket'));","continentalPlan($('rf2-ticket'));\n"+(here/'passage.js').read_text())
+patch('advanceZoom(dt);rfReportCamera(t);','advanceZoom(dt);window.ctFrame?.();rfReportCamera(t);')
+patch('mobileDevice?250:100','mobileDevice?67:42')
+patch('const RF2_actual=()=>rfTravel?.current?.id||null;', 'const RF2_actual=()=>rfTravel?.current?.id||window.ctPosition?.()||null;')
+patch('function RF23_view(){',"""function RF23_view(){
+ if(window.ctFocus&&!officeSite&&$('rf2-ticket')?.hidden)return window.ctFocus;""")
 for i in (1,2,3):
  name='iae-assets-%d.js'%i
  data=(base/name).read_text()
