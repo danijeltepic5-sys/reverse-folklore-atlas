@@ -1,6 +1,15 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
-import json,hashlib,traceback
+import json,hashlib,traceback,subprocess,re
+# Use the literal startup predicate from the generated artifact for Android content URIs.
+app=Path("Imperial-Atlas-Continental.html").resolve()
+guard=re.search(r"if\((rfEmbedded\|\|window.parent!==window\|\|![^;]+?location.protocol\))\)return;",app.read_text()).group(1)
+subprocess.run(['node','-e',"""
+const window={};window.parent=window;
+const blocked=(protocol,rfEmbedded=false,location={protocol})=>"""+guard+""";
+if(blocked('file:')||blocked('content:')||!blocked('https:')||!blocked('file:',true))throw Error('Standalone boundary');
+window.parent={};if(!blocked('content:'))throw Error('Unexpected preview in frame');
+"""],check=True)
 out=Path('screens');out.mkdir(exist_ok=True)
 app=Path('Imperial-Atlas-Continental.html').resolve()
 report={'file':hashlib.sha256(app.read_bytes()).hexdigest()}
