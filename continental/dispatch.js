@@ -122,17 +122,18 @@ function officeOpen(site,kind){
  d.hidden=true;d.dataset.kind=kind;$('office-message').textContent='';
  const root=RF27_officeDeparture(site,kind),pos=trCoords(root);
  dispatchBuild(root,kind);officePopulate();pauseSpin();
+ $('office-post').textContent='Register ↗';
  if(kind==='portal')$('office-title').textContent=root.name;
  if(kind==='station')$('office-title').textContent=site.name.replace(/ railway station$/i,'');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches||!$('motion').checked;
  dispatch.pending=true;
  if(pos){
-  const narrow=$('view').clientWidth<840;
+  const narrow=matchMedia('(orientation:portrait) and (max-width:1023px)').matches;
   const z=Math.max(zoom,8.7);
   edgeCinematic=false;cameraManualTilt=false;
   omniDirection[0]=0;omniDirection[1]=-1;
   zoomAnchor={terminal:true,world:civDirection(...pos),radius:Math.hypot(...civSurface(...pos,$('relief').checked?Number($('strength').value):0)),
-   x:narrow?0:-.12,y:narrow?.245:0,start:Math.log(zoom),end:Math.log(z),center:false,flightGain:0,flightStart:reduce?null:performance.now()};
+   x:narrow?0:-.17,y:narrow?.13:0,start:Math.log(zoom),end:Math.log(z),center:false,flightGain:0,flightStart:reduce?null:performance.now()};
   targetZoom=z;if(reduce)zoom=z;
  }
  request();
@@ -144,7 +145,11 @@ function officeDraw(){
  dispatch.pending=false;officeShown=true;
  const d=$('transport-popup');d.hidden=false;
  const chosen=$('office-routes').querySelector('[aria-pressed=true]');
- if(chosen)$('office-routes').scrollTop=Math.max(0,chosen.offsetTop-$('office-routes').offsetTop-8);
+ if(chosen){
+  const list=$('office-routes');
+  list.scrollTop=Math.max(0,chosen.offsetTop-list.offsetTop-8);
+  list.scrollLeft=Math.max(0,chosen.offsetLeft-list.offsetLeft-5);
+ }
  $('view').classList.add('dispatch-open');$('office-close').focus({preventScroll:true});
 }
 function officeClose(){
