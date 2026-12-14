@@ -18,7 +18,7 @@ for line in lines:
  if line.strip().startswith(('patches=[','patches +=')):
   for a,b in literal(line):patch(a,b)
 assert sha(s.encode())=='967713d481c2dc2593a4b04c7bbe59f4167b8ab5196b7b9c6aeadb5c3f8ada2b'
-for key in ('controls =','office_style='):
+for key in ('controls =',):
  patch('</head><body><main id="iae-lab">',literal(next(l for l in lines if l.strip().startswith(key)))+'</head><body><main id="iae-lab">')
 patch('</head><body><main id="iae-lab">','<style>'+(here/'style.css').read_text()+'</style></head><body><main id="iae-lab">')
 # Use Confluence's settled depression angle, easing and a center-preserving focus flight.
@@ -75,6 +75,51 @@ s=s.replace(marker,"""float lunar=(1.-sunlight)*(.55+.45*fxA.w);
  col+=lunar*(sqrt(max(col,vec3(0.)))*vec3(.45,.52,.60)+vec3(.018,.03,.052));
  """+marker)
 patch("$('passage-eta').textContent=s.status===","$('passage-eta').textContent=window.ctFocus?'Preview · '+Math.max(0,Math.ceil((j.eta-Date.now())/1000))+'s':s.status===")
+# Keep all 49 padded tile slots. Sample the exact NPOT backing store in both terrain passes and the political mask.
+patch('setupTex(atlas,canStream?2048:1,canStream?2048:1','setupTex(atlas,canStream?1806:1,canStream?1806:1')
+for coord,expected in [('cell',4),('c',2)]:
+ expr='258.+vec2(1.)+fract('+coord+')*256.)/2048.'
+ assert s.count(expr)==expected
+ s=s.replace(expr,expr.replace('2048.','1806.'))
+patch('ready.length>=6','ready.length+inflight.size>=(mobileDevice?3:6)')
+# Build pins synchronously, independent of tile uploads. Retain identity across a camera sweep.
+patch('mobileDevice?(atlasQuiet()&&officeNodes.length<entries.length&&atlasClaimHeavy()?2:0):40','40')
+patch('mobileDevice?(atlasQuiet()&&civNodes.length<shown.length&&atlasClaimHeavy()?2:0):32','32')
+patch('.rf2-mobile,#iae-open,#atlas-travel-chip','.rf2-mobile,#iae-open,#atlas-travel-chip,#ct-dock')
+patch("function officeDraw(){", """const ctSlots=new Map();
+function ctTerminal(x,f,reserved,d){
+ const origin=officeAnchor(x,f);if(!origin)return null;
+ const [ax,ay]=origin;
+ if(ax<0||ay<0||ax>f.cw||ay>f.ch)return null;
+ const old=ctSlots.get(x.id);
+ const choices=[[0,-26],[0,26],[-49,-24],[49,-24],[-49,24],[49,24],[0,-77],[0,77],[-78,0],[78,0],[-55,-77],[55,-77],[-55,77],[55,77],[-99,-53],[99,-53],[-99,53],[99,53],[0,128],[0,-128]];
+ if(old)choices.unshift(old);
+ for(const off of choices){
+  const p=[ax+off[0],ay+off[1]],bounds=RF29_box(...p,d);
+  if(!RF29_fit(bounds,f,reserved))continue;
+  ctSlots.set(x.id,off);return {x,p,bounds,cluster:true,off};
+ }
+ return null;
+}
+function officeDraw(){""")
+start=s.index('for(const x of [...officeTerminals()].sort(')
+end=s.index('let officeCreateBudget=',start)
+s=s[:start]+"""const order=x=>x.kind==='port'?0:x.kind==='portal'?1:x.parent?2:3;
+for(const x of [...officeTerminals()].sort((a,b)=>order(a)-order(b)||a.id-b.id)){
+ if(!x.parent&&x.kind==='station'&&x.id>=117&&zoom<3.2)continue;
+ const entry=ctTerminal(x,f,reserved,markerSize);
+ if(!entry)continue;
+ reserved.push(entry.bounds);entries.push(entry);
+ if(entries.length>=40)break;
+}}"""+s[end:]
+patch("b.classList.toggle('urban-satellite',a.cluster);","""b.classList.toggle('urban-satellite',a.cluster);
+const [dx,dy]=a.off,link=dx+','+dy;
+if(b.dataset.link!==link){b.dataset.link=link;b.style.setProperty('--stem',(Math.hypot(dx,dy)-20)+'px');b.style.setProperty('--bearing',Math.atan2(dx,-dy)+'rad');}
+""")
+patch('w=Math.min(248,f.cw-24)','w=Math.min(288,f.cw-24)')
+patch('height=Math.min(340,Math.max(72','height=Math.min(396,Math.max(72')
+patch("solarState=solarAt(Date.now());","solarState=solarAt(Date.now()+(window.ctSunOffset||0));")
+
 for i in (1,2,3):
  name='iae-assets-%d.js'%i
  data=(base/name).read_text()
