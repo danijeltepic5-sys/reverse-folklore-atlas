@@ -4,14 +4,14 @@ export function timetable(data){
  const names=new Map(data.sites),adj=new Map([...names.keys()].map(id=>[id,[]]));
  if(names.size!==179||![444,481].includes(data.offers.length))throw Error('Incomplete continental timetable');
  for(const [a,b,mode,minutes,fare,km] of data.offers){
-  if(!adj.has(a)||!adj.has(b)||a===b||!Object.hasOwn(modes,mode)||![minutes,fare,km].every(x=>Number.isFinite(x)&&x>=0)||!minutes)throw Error('Invalid connection');
+  if(!adj.has(a)||!adj.has(b)||a===b||!Object.hasOwn(modes,mode)||![minutes,fare,km].every(x=>Number.isFinite(x)&&x>=0)||(!minutes&&mode!=='portal'))throw Error('Invalid connection');
   for(const [from,to] of [[a,b],[b,a]])adj.get(from).push({from,to,mode,minutes,fare,km});
  }
  return {names,adj};
 }
 // Lexicographic Dijkstra. No arbitrary money-to-time conversion or invented interchange fee.
 export function journeys(net,start,by='minutes',allowed=Object.keys(modes)){
- const keys=by==='legs'?['legs','minutes','fare']:by==='fare'?['fare','minutes','legs']:['minutes','fare','legs'];
+ const keys=by==='km'?['km','minutes','fare']:by==='legs'?['legs','minutes','fare']:by==='fare'?['fare','minutes','legs']:['minutes','fare','legs'];
  const compare=(a,b)=>{for(const k of keys)if(a[k]!==b[k])return a[k]-b[k];return 0};
  const best=new Map([[start,{to:start,minutes:0,fare:0,km:0,legs:0,path:[]}]]),done=new Set();
  while(true){
@@ -48,14 +48,35 @@ export function stopNetwork(routes,sites){
   skip.add(pair(a,b));
  }
  const bypass=r=>r.mode==='railway'&&skip.has(pair(r.a,r.b));
- // Rail is billed per started 20 km per section. Retain each published sea
- // tariff (which includes passage time) and the fixed portal charge.
- const services=routes.filter(r=>!bypass(r)).map(r=>r.mode==='railway'?{...r,fare:Math.ceil(r.km/20)}:r);
+ const sea=routes.filter(r=>r.mode==='ship').map(r=>r.km),lo=Math.min(...sea),hi=Math.max(...sea);
+ const services=routes.filter(r=>!bypass(r)).map(r=>{
+  const d=r.km,t=(d-lo)/(hi-lo);
+  switch(r.mode){
+   case 'railway':return {...r,minutes:d<=900?4:5,fare:Math.min(100,Math.max(50,Math.round((42+d/16)/5)*5))};
+   case 'ship':return {...r,minutes:2+Math.round(t*6),fare:500+25*Math.round(80*t)};
+   case 'portal':return {...r,minutes:0,fare:6000};
+   case 'foot':return {...r,minutes:Math.max(5,Math.round(d/50)),fare:0};
+   case 'carriage':return {...r,minutes:Math.max(5,Math.round(d/90)),fare:Math.max(20,Math.ceil(d/30))};
+   default:throw Error('Unknown service');
+  }
+ });
  const net=timetable({sites,offers:services.map(r=>[r.a,r.b,r.mode,r.minutes,r.fare,r.km])});
  const cache=new Map();
- function plans(from,to){
-  if(!cache.has(from))cache.set(from,[journeys(net,from,'minutes',['railway','ship','portal']),journeys(net,from,'minutes',['railway','ship'])]);
-  return cache.get(from).map(m=>m.get(to)).filter((x,i,a)=>x&&(!i||a[0].path.some(e=>e.mode==='portal')));
+ function plans(from,to,shortest=false){
+  const all=['railway','ship','portal'],surface=['railway','ship'];
+  if(!cache.has(from)){
+   const options=[['Fastest','minutes',all],['Shortest','km',all],['Surface','minutes',surface],['Economy','fare',surface]];
+   cache.set(from,options.map(([label,key,m])=>[label,journeys(net,from,key,m)]));
+   if(cache.size>5)cache.delete(cache.keys().next().value);
+  }
+  const found=[],seen=new Set();
+  for(const i of shortest?[1,0,2,3]:[0,2,3,1]){
+   const [label,index]=cache.get(from)[i],trip=index.get(to);
+   if(!trip)continue;
+   const key=trip.path.map(e=>e.mode+e.to).join('/');
+   if(!seen.has(key)){found.push({...trip,label});seen.add(key)}
+  }
+  return found;
  }
- return {net,bypass,services,plans};
+ return {net,bypass,services,plans,reachable:from=>{plans(from,from);return cache.get(from)[1][1]}};
 }

@@ -15,7 +15,7 @@ function continentalPlan(ticket){
   if(end===RF2_from){out.textContent='Choose another destination.';return}
   const trip=journeys(net,RF2_from,policy.value,Object.keys(modes).filter(m=>check.checked||m!=='portal')).get(end);
   if(!trip){out.textContent='No connection available.';return}
-  const time=m=>[m>=60?Math.floor(m/60)+'h':'',m%60?m%60+'m':''].filter(Boolean).join(' ');
+  const time=m=>!m?"Instant":[m>=60?Math.floor(m/60)+'h':'',m%60?m%60+'m':''].filter(Boolean).join(' ');
   out.append(RF2_node('strong','',time(trip.minutes)+' · '+trip.fare.toLocaleString('en-US')+' Shillings'));
   for(const e of trip.path){
    const row=RF2_btn(net.names.get(e.from)+' → '+net.names.get(e.to),()=>RF2_focus(e.to),'ct-leg');

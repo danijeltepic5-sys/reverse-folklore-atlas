@@ -177,6 +177,41 @@ patch("gain=clamp((s-a.flightGain)","if(a.origin){basis.set(a.origin);gain=s}els
 patch("87 rail corridors · 38 shipping services","191 station links · 38 shipping services")
 patch("if(zoom>1.45)stroke(rails,'rgba(37,27,20,.82)',detail?3.6:2.2);","const etch=smooth(clamp((zoom-1.35)/1.4,0,1));if(etch>0)stroke(rails,'rgba(37,27,20,'+(.82*etch)+')',1.2+2.4*etch);")
 patch("stroke(rails,metal,2.65);stroke(rails,'#493e2a',.95);","stroke(rails,metal,1.28+1.37*smooth(clamp((zoom-2.5)/.8,0,1)));stroke(rails,'#493e2a',Math.max(.01,.95*smooth(clamp((zoom-2.5)/.8,0,1))));")
+patch("function trDuration(hours){let m=Math.max(1,Math.ceil(hours*60));","function trDuration(hours){if(hours===0)return 'Instant';let m=Math.max(1,Math.ceil(hours*60-.00001));")
+patch("window.ctFocus?'Preview · '+Math.max(0,Math.ceil(((j.finish||j.eta)-Date.now())/1000))+'s'", "window.ctFocus?trDuration(Math.max(0,((j.finish||j.eta)-Date.now())/3600000))+' left'")
+patch("for(const row of nodes)if(row.shown)RF23_drawNode(c,row.p,row.shown,row.capital,row.selected,size*(row.selected?1.9:zoom<1.7?.74:row.minor?1.35:1.65));","""const near=smooth(clamp((zoom-1)/1.15,0,1));
+ for(const row of nodes)if(row.shown){
+  c.globalAlpha=row.opacity;
+  const px=(row.selected?1.95:row.minor?1.44:1.68);
+  RF23_drawNode(c,row.p,row.shown,row.capital,row.selected,.53+(px-.53)*near);
+ }
+ c.globalAlpha=1;""")
+patch("const gap=zoom<1.7?17:zoom<3?25:36;","const gap=15+21*smooth(clamp((zoom-1)/1.15,0,1));")
+patch("const side=zoom<1.7?'18px':zoom<3?'25px':'36px';","const side=Math.round(gap)+'px';")
+# The shared view matrix has the eye direction in its third GLSL column.
+foil="""uniform mat3 rot;float glint(vec3 unitNormal,vec3 sun){
+ vec3 eye=normalize(rot[2]);vec3 halfDir=normalize(sun+eye*1.03);
+ float a=max(0.,dot(normalize(unitNormal),halfDir));
+ float fill=max(0.,dot(normalize(unitNormal),normalize(eye+.32*rot[0]+.3*rot[1])));
+ return .68*pow(a,18.)+.32*pow(fill,20.);
+}"""
+assert s.count('uniform vec3 inkSun;uniform float inkTerm;')==2
+s=s.replace('uniform vec3 inkSun;uniform float inkTerm;',foil+'uniform vec3 inkSun;uniform float inkTerm;')
+for normal in ('coastWorld','n'):
+ patch('ink.rgb*=inkLighting('+normal+');','ink.rgb*=inkLighting('+normal+');ink.rgb=mix(ink.rgb,vec3(1.,.94,.75),.58*glint('+normal+',inkSun)*smoothstep(.06,.46,max(ink.r,max(ink.g,ink.b))));')
+patch("const BORDER_FRAGMENT=`precision highp float;", "const BORDER_FRAGMENT=`precision highp float;uniform vec3 foilSun;"+foil)
+patch("gl_FragColor=vec4(tint,opacity*land);","float s=glint(coastWorld,foilSun);gl_FragColor=vec4(mix(tint*.83,vec3(1.,.96,.8),s),opacity*land);")
+patch("gl.useProgram(borderProgram);coastBind(borderProgram);","gl.useProgram(borderProgram);gl.uniform3fv((l.sun??=loc(borderProgram,'foilSun')),fxSunWorld);coastBind(borderProgram);")
+s=s.replace('normalize(vec3(-.32,.42,1.)))),12.);vec3 metal','normalize(gridSun+vec3(0.,0.,1.05)))),16.);vec3 metal')
+patch("stroke(paths.selectedShip,'rgba(166,237,234,.48)',.9);","""stroke(paths.selectedShip,'rgba(166,237,234,.48)',.9);
+ c.save();c.globalAlpha=.56;c.globalCompositeOperation='screen';stroke(paths.selectedShip,metal,.85);stroke(paths.selectedRail,metal,1.25);stroke(paths.selectedPortal,metal,1);stroke(paths.selectedLand,metal,1);c.restore();""")
+patch("const HEX_FADE_MS=200,HEX_IN_MS=65;","const HEX_FADE_MS=380,HEX_IN_MS=100;")
+patch("return 1-smooth(clamp((z-1.55)/.95,0,1));","return .24+.76*(1-smooth(clamp((z-1.55)/1.8,0,1)));")
+patch("if(zoom>=2.5)magneticLevel=0;","")
+patch("magneticTarget?24:60","magneticTarget?50:100")
+patch("magneticLift=Math.min(.014,9*dpr/Math.max(1,r));","magneticLift=Math.min(.014,9*dpr/Math.max(1,r))*Math.min(1,Math.max(.04,1-cameraLens[0]));")
+patch("window.dispatchState=()=>({","window.dispatchState=()=>({hover:{cell:hexHoverId,glow:hoverAlpha(performance.now()),level:magneticLevel,lift:magneticLift*magneticLevel,tail:hexAfterglow.length,program:!!hexHoverProgram},")
+
 for i in (1,2,3):
  name='iae-assets-%d.js'%i
  data=(base/name).read_text()

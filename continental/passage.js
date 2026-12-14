@@ -149,24 +149,29 @@
    const stages=q.legs.map(e=>quote({mode:e.mode,to:{id:e.to}},e.from));
    if(stages.includes(null))return null;
    const hours=stages.reduce((sum,j)=>sum+j.hours*j.weather.factor,0);
-   return {...stages[0],to:stages.at(-1).to,legs:q.legs,stages,hours:q.hours,weather:{factor:hours/q.hours}};
+   return {...stages[0],to:stages.at(-1).to,legs:q.legs,stages,hours:q.hours,weather:{factor:q.hours?hours/q.hours:1,label:"Itinerary"}};
   }
-  const r=RF2_ROUTES.find(r=>r.mode===q.mode&&((r.a===from&&r.b===q.to.id)||(r.b===from&&r.a===q.to.id)));
+  const r=dispatch.network.services.find(r=>r.mode===q.mode&&((r.a===from&&r.b===q.to.id)||(r.b===from&&r.a===q.to.id)));
   if(!r)return null;
   let path=RF23_VISUAL[RF23_key(r)]||r.geoPath;
   if(r.mode==='ship'&&path!==r.geoPath)path=[r.geoPath[0],...path,r.geoPath.at(-1)];
   if(r.a!==from)path=path.slice().reverse();
   const j={from:trSite(civLocation(from)),to:trSite(civLocation(q.to.id)),mode:r.mode,geoPath:path,hours:r.minutes/60};
-  j.weather=passageForecast(j,Date.now());return j;
+  j.weather=passageForecast(j,Date.now());
+  if(j.mode==='railway')j.weather.factor=clamp(j.weather.factor,4/(j.hours*60),5/(j.hours*60));
+  return j;
  }
  function depart(j){
   if(trip)return;
   current=j.from;const at=Date.now(),stages=j.stages||[j];
-  const weights=stages.map(s=>Math.max(.025,s.hours*s.weather.factor)),total=weights.reduce((a,b)=>a+b,0);
-  const duration=Math.round(45000*j.weather.factor);
   let cursor=at;
   for(const stage of stages){
-   stage.at=cursor;cursor+=duration*weights.shift()/total;stage.eta=cursor;
+   stage.at=cursor;cursor+=Math.round(stage.hours*3600000*stage.weather.factor);stage.eta=cursor;
+  }
+  while(stages.length&&stages[0].mode==='portal')current=stages.shift().to;
+  if(!stages.length){
+   panel(false);RF26_closeTicket();officeClose();destinationClose();follow=false;
+   refresh();civFocus(current.id);return;
   }
   window.ctFocus={from:j.from.id,to:j.to.id,mode:j.mode,maritime:j.mode==='ship',legs:j.legs};
   trip={...stages[0],id:'preview-'+at,stages,index:0,finish:cursor};
@@ -177,7 +182,7 @@
   $(id).style.setProperty('display','none','important');$(id).after(btn);
   return ()=>{
    const [q,from]=get(),j=q&&quote(q,from);
-   $(status).textContent=trip?'Preview underway · '+trip.to.name:j?passageText(j.weather)+' · '+trDuration(j.hours*j.weather.factor)+' · no charge':'Local preview · no Shillings spent';
+   $(status).textContent=trip?'Underway · '+trip.to.name:j?passageText(j.weather)+' · '+trDuration(j.hours*j.weather.factor)+' · no charge':'Local preview · no Shillings spent';
    btn.disabled=!j||!!trip;
    btn.textContent=trip?'Journey underway':!j?'Choose a route':'Preview · '+Math.round(45*j.weather.factor)+'s';
    btn.title=j?'Preview from '+j.from.name+' to '+j.to.name:'Choose a route';

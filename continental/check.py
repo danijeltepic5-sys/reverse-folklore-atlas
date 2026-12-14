@@ -17,7 +17,7 @@ with sync_playwright() as p:
  browser=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
  for name,w,h in [('desktop',1280,800),('mobile',390,844)]:
   m=name=='mobile';page=browser.new_page(viewport={'width':w,'height':h},has_touch=m,is_mobile=m)
-  if not m:page.emulate_media(reduced_motion='reduce')
+  page.emulate_media(reduced_motion='reduce')
   page.set_default_timeout(60000)
   page.route('https://**',lambda r:r.abort())
   res={'errors':[]};report[name]=res
@@ -42,6 +42,17 @@ with sync_playwright() as p:
    res['start']=page.evaluate('ctReadout()')
    save('globe',4500)
    res['orbit']=page.evaluate('ctReadout()')
+   if not m:
+    v=page.locator('#cv').bounding_box()
+    page.mouse.move(v['x']+v['width']*.49,v['y']+v['height']*.51)
+    page.wait_for_function('()=>dispatchState().hover.level>.75&&dispatchState().hover.glow>.8')
+    save('magnet',300)
+    res['hover']=page.evaluate('dispatchState().hover')
+    page.mouse.move(3,2)
+    page.wait_for_function('()=>dispatchState().hover.level===0&&dispatchState().hover.tail===0')
+    res['released']=page.evaluate('dispatchState().hover')
+    assert res['hover']['program'] and res['hover']['lift']>0
+
    res['ports']=page.evaluate('ctPortAudit()')
    assert res['ports']['count']==22 and not res['ports']['missing'] and not res['ports']['noSailings']
    click('#ct-world')
@@ -68,6 +79,12 @@ with sync_playwright() as p:
    save('quote',800)
    assert page.locator('#ct-office-begin').is_enabled()
    assert page.locator('#office-routes .office-route[aria-pressed=true]').count()==1
+   click('#dispatch-find')
+   page.fill('#wayfinder input','Classroom')
+   save('find',350)
+   click('.find-stop')
+   assert page.evaluate('__atlasReadState().routeFocus.to')==2
+   save('nearest',900)
    click('#office-close')
    if m:click('#ct-world');click('.rf2-mobile button:text-is("Realms")')
    click('#rf2-realms .rf2-realm')
@@ -153,7 +170,7 @@ with sync_playwright() as p:
    assert '°C' in res['travel']['local']
    assert page.locator('#passage-progress').is_visible()
    click('#ct-world')
-   page.evaluate("()=>{const base=Date.now.bind(Date);Date.now=()=>base()+75000}")
+   page.evaluate("()=>{const base=Date.now.bind(Date);Date.now=()=>base()+1800000}")
    page.wait_for_function("()=>document.querySelector('#passage-progress').hidden")
    save('arrival',4000)
    assert page.evaluate('ctPosition()')==res['route']['to']
@@ -182,9 +199,20 @@ with sync_playwright() as p:
     click('#ct-office-begin')
     page.wait_for_function("()=>window.ctShip?.length===3")
     assert page.evaluate("ctReadout().mode") in ('railway','ship')
-    page.evaluate("()=>{const base=Date.now.bind(Date);Date.now=()=>base()+120000}")
+    page.evaluate("()=>{const base=Date.now.bind(Date);Date.now=()=>base()+36000000}")
     page.wait_for_function("()=>document.querySelector('#passage-progress').hidden")
     assert page.evaluate('ctPosition()')==last
+   if not m:
+    click('#rf2-transport .rf2-primary')
+    page.select_option('select[aria-label="Departure"]','2')
+    page.select_option('select[aria-label="Transport class"]','portal')
+    click('.rf2-route-row:visible')
+    settled('portal')
+    assert '6,000' in page.locator('.office-route').first.inner_text()
+    last=page.evaluate('__atlasReadState().routeFocus.to')
+    click('#ct-office-begin')
+    assert page.evaluate('ctPosition()')==last
+    assert page.locator('#passage-progress').is_hidden()
    assert not res['errors'],res['errors']
   except Exception:
    res['failure']=traceback.format_exc()[-850:]

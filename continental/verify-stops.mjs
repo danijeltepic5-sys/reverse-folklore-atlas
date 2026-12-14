@@ -12,7 +12,7 @@ assert.equal(rail.length,191);
 for(const r of rail){
  assert.deepEqual(r.geoPath[0],stations.get(r.a));
  assert.deepEqual(r.geoPath.at(-1),stations.get(r.b));
- assert.equal(r.fare,Math.ceil(r.km/20));
+ assert(r.fare>=50&&r.fare<=100&&r.minutes>=4&&r.minutes<=5);
 }
 const ids=[...net.names.keys()],cost=Array.from({length:230},()=>Array(230).fill(Infinity));
 for(const i of ids){
@@ -28,8 +28,8 @@ for(const i of ids)for(const j of ids)if(i!==j){
   const legs=option.path;let price=0;
   for(const [n,e] of legs.entries()){
    if(n)assert.equal(e.from,legs[n-1].to);
-   if(option===alt)assert.notEqual(e.mode,'portal');
-   price+=e.mode==='railway'?Math.ceil(e.km/20):e.fare;
+   if(e.mode==='portal')assert(e.minutes===0&&e.fare===6000);if(e.mode==='ship')assert(e.fare>=500&&e.fare<=2500);
+   price+=e.fare;
   }
   assert.equal(option.fare,price);
  }

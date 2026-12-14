@@ -27,7 +27,11 @@ function dispatchPoints(f,focus){
  const chosen=active&&rows.find(a=>a.x.id===active);
  for(const row of chosen?[chosen,...rows.filter(a=>a!==chosen)]:rows){
   const {x,sites}=row;
-  const p=civProject(civSurface(...civCoords(x),f.strength),f);
+  const point=civSurface(...civCoords(x),f.strength),p=civProject(point,f);
+  const z=toView(point,f.rot)[2],radius=Math.hypot(...point),k=f.lens[0];
+  const incidence=(z/radius-k*radius)/Math.sqrt(Math.max(.000001,1-2*k*z+k*k*radius*radius));
+  const opacity=smooth(clamp((incidence-.008)/.28,0,1));
+  if(opacity<.012)continue;
   if(!p||p[0]<0||p[0]>f.cw||p[1]<0||p[1]>f.ch)continue;
   let near=null,best=Infinity;
   for(const q of hits){
@@ -37,7 +41,7 @@ function dispatchPoints(f,focus){
   if(near){near.members.push(row);owners.set(x.id,near.x.id);continue}
   const selected=focus.from===x.id||focus.to===x.id;
   const shown=active===x.id?({station:'railway',port:'ship',portal:'portal'}[officeKind]||row.mode):row.mode==='portal'&&!RF2_FLAGS.portal?'railway':row.mode;
-  hits.push({x,p,shown,selected,capital:row.rank===0,minor:row.rank===3,members:[row]});
+  hits.push({x,p,opacity,shown,selected,capital:row.rank===0,minor:row.rank===3,members:[row]});
  }
  dispatch.owners=owners;
  const layer=$('transport-markers');layer.hidden=false;
@@ -54,6 +58,7 @@ function dispatchPoints(f,focus){
    b.onwheel=e=>{e.preventDefault();cv.dispatchEvent(new WheelEvent('wheel',e))};
    layer.append(b);officeNodes.push(b);
   }
+  b.style.opacity=hit.opacity.toFixed(2);b.disabled=hit.opacity<.15;
   b._group=hit.members;used.add(b);
   const key=hit.members.map(m=>m.x.id).join('-');
   if(key!==b._key){
@@ -111,9 +116,11 @@ function dispatchBuild(root,kind){
    nav.append(list);
   }
  }
+ add('⌕ Find',showFinder);nav.lastChild.id='dispatch-find';nav.scrollLeft=0;
  $('office-routes').scrollTop=0;
 }
-function officeOpen(site,kind,origin=null){
+function officeOpen(site,kind,origin=null,search=null){
+ $('wayfinder')?.remove();dispatch.search=search;
  dispatch.landOrigin=origin;
  if(!site)return;
  RF26_closeTicket();steadyInspect();destinationClose();atlasHide();
@@ -130,7 +137,7 @@ function officeOpen(site,kind,origin=null){
  dispatch.pending=true;
  if(kind==='station'&&officePlans[0]?.legs){
   $('office-title').textContent=root.name;
-  $('office-kicker').textContent='Through ticket';
+  $('office-kicker').textContent=search&&search.id!==root.id?'Closest stop for '+search.name:'Through ticket';
   $('office-routes').querySelector('.office-route').click();
   return;
  }
@@ -160,6 +167,7 @@ function officeDraw(){
  $('view').classList.add('dispatch-open');$('office-close').focus({preventScroll:true});
 }
 function officeClose(){
+ $('wayfinder')?.remove();dispatch.search=null;
  if(dispatch.pending)steadyInspect();
  dispatch.pending=false;officeSite=null;officeShown=false;officeKey='';$('transport-popup').hidden=true;
  $('view').classList.remove('dispatch-open');request();
@@ -290,10 +298,10 @@ window.addEventListener('resize',()=>{
 });
 function throughTickets(from,to){
  const end=civLocation(to);
- return dispatch.network.plans(from,to).map((trip,i)=>{
+ return dispatch.network.plans(from,to,!!dispatch.search).map((trip,i)=>{
   const legs=trip.path,gate=legs.some(e=>e.mode==='portal'),sea=legs.some(e=>e.mode==='ship');
-  const title=gate?'Via portal':sea?'Rail & sea':legs.length===1?'Direct train':'Through train';
-  return {id:'through-'+from+'-'+to+'-'+i,mode:legs[0].mode,legs,fromId:from,to:end,name:title+' · '+legs.length+(legs.length===1?' leg':' legs'),distanceKm:trip.km,hours:trip.minutes/60,minutes:trip.minutes,fare:trip.fare,live:false,board:false};
+  const title=gate?'Portal':sea?(legs.length===1?'Ship':'Rail & sea'):legs.length===1?'Train':'Rail × '+legs.length;
+  return {id:'through-'+from+'-'+to+'-'+i,mode:legs[0].mode,legs,fromId:from,to:end,name:trip.label+' · '+title,distanceKm:trip.km,hours:trip.minutes/60,minutes:trip.minutes,fare:trip.fare,live:false,board:false};
  });
 }
 function legMatch(r,focus){
@@ -323,4 +331,49 @@ function ticketLedger(p){
  const button=destNode('button','', 'Breakdown ▾');button.type='button';button.id='dispatch-details';
  status.replaceChildren(document.createTextNode('From '+civLocation(p.fromId).name+' · '+p.fare.toLocaleString()+' S  '),button);
  button.onclick=()=>{box.hidden=!box.hidden;panel.hidden=!box.hidden;button.textContent=box.hidden?'Breakdown ▾':'Tickets ▴';button.setAttribute('aria-expanded',String(!box.hidden))};
+}
+
+function showFinder(){
+ const popup=$('transport-popup'),doc=document,box=doc.createElement('section');
+ $('wayfinder')?.remove();box.id='wayfinder';
+ box.innerHTML='<div><input type="search" placeholder="Town, landmark or terminal" aria-label="Find a location" autocomplete="off"><button type="button">Back</button></div><small role="status"></small><div class="matches"></div>';
+ popup.append(box);
+ const input=box.querySelector('input'),status=box.querySelector('small'),list=box.lastElementChild;
+ box.querySelector('button').onclick=()=>{box.remove();$('dispatch-find').focus()};
+ const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+ const here=RF2_actual(),net=dispatch.network.net;
+ const places=RF2_WORLD.locations.map(x=>({x,key:norm(x.name)}));
+ const reachable=dispatch.network.reachable(here);
+ function resolve(x){
+  let root=x.id===8?civLocation(48):civLocation(x.id);
+  while(root?.parent)root=civLocation(root.parent);
+  if(root&&(root.id===here||reachable.has(root.id)))return root;
+  if(!civCoords(x))return null;
+  let best=null,dist=Infinity;
+  for(const id of reachable.keys()){
+   const stop=civLocation(id),d=trDistance(x,stop);
+   if(d<dist){best=stop;dist=d}
+  }
+  return best;
+ }
+ function draw(){
+  const q=norm(input.value),matches=places.filter(p=>p.key.includes(q)).sort((a,b)=>(a.key!==q)-(b.key!==q)||a.key.indexOf(q)-b.key.indexOf(q)||a.x.name.localeCompare(b.x.name));
+  list.replaceChildren();
+  status.textContent=matches.length?'From '+net.names.get(here)+' · '+matches.length+' matches':'No matching location. Try part of its name.';
+  for(const {x} of matches){
+   const stop=resolve(x),plan=stop&&reachable.get(stop.id),b=destNode('button','find-stop','');
+   const fallback=stop&&stop.id!==x.id;
+   b.type='button';b.disabled=!plan;
+   b.append(destNode('strong','',x.name),destNode('small','',!stop?'No reachable stop':stop.id===here?'Already here · '+stop.name:(fallback?'Closest stop · '+stop.name+' · ':'')+trDuration(plan.minutes/60)+' · '+plan.fare.toLocaleString()+' S'));
+   b.onclick=()=>{
+    box.remove();dispatch.group=[];
+    officeOpen(stop,'station',null,x);
+   };
+   list.append(b);
+  }
+ }
+ input.oninput=draw;
+ input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();list.querySelector('button:not(:disabled)')?.click()}};
+ box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();box.querySelector('button').click()}});
+ draw();input.focus({preventScroll:true});
 }

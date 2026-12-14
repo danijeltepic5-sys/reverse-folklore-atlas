@@ -117,3 +117,12 @@
 #iae-lab #view #ct-panel .rf2-mobile{position:static!important;transform:none!important;translate:none!important;justify-content:space-between;gap:4px;margin:8px 0}
 #iae-lab #view #ct-panel .rf2-mobile button{flex:1;min-height:36px}
 #iae-lab #view #passage-progress:not([hidden]){top:8px}
+#iae-lab #view #dispatch-nav #dispatch-find{order:-1;position:sticky;left:0;z-index:1;flex:none;background:var(--plate);border:1px solid var(--accent);color:var(--rivet)}
+#iae-lab #view #wayfinder{position:absolute;inset:4px;z-index:8;display:flex;flex-direction:column;gap:6px;border-radius:9px;padding:10px;background:linear-gradient(145deg,#ffffff12,#0003),var(--plate);color:var(--rivet);font:14px Georgia}
+#iae-lab #wayfinder>div:first-child{display:flex;gap:6px}
+#iae-lab #view #wayfinder input{flex:1;min-width:0;border-radius:5px;background:#fff4d8;color:#231509;border:1px solid var(--accent);font:16px Georgia;padding:7px}
+#iae-lab #view #wayfinder button{font:14px Georgia;background:#0003;color:var(--rivet);border:1px solid #fff4;border-radius:5px;padding:7px 10px}
+#iae-lab #view #wayfinder .matches{overflow-y:auto;min-height:0;touch-action:pan-y;overscroll-behavior:contain}
+#iae-lab #view #wayfinder .find-stop{width:100%;display:grid;gap:3px;text-align:left;margin:0 0 4px;min-height:44px}
+#iae-lab #view #wayfinder .find-stop:is(:focus-visible,:hover){background:#fff2;border-color:var(--accent)}
+#iae-lab #view #wayfinder .find-stop small{color:var(--accent);font-size:12px}
