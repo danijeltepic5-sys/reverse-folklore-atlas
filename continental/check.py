@@ -22,6 +22,9 @@ with sync_playwright() as p:
   res={'errors':[]};report[name]=res
   page.on('pageerror',lambda e:res['errors'].append(str(e)[:250]))
   def save(tag,delay=1100):
+   if tag in ['ship','gate','first-choice','station','alternate','departure','landscape']:
+    page.wait_for_timeout(250)
+    page.wait_for_function("()=>Math.abs(__atlasReadState().zoom-__atlasReadState().targetZoom)<.0001",timeout=90000)
    page.wait_for_timeout(delay)
    page.screenshot(path=out/(name+'-'+tag+'.png'))
    res[tag]=page.evaluate("""()=>({z:window.__atlasReadState?.().zoom,markers:[...document.querySelectorAll('.office-marker:not([hidden])')].map(e=>e.title).slice(0,6),detail:document.getElementById('detail').value,roads:document.getElementById('civ-roads').checked})""")

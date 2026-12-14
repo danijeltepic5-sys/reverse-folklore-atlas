@@ -102,7 +102,7 @@ patch('nodes:RF23_nodePositions(f,focus)','nodes:dispatchPoints(f,focus)')
 patch(" RF22_draw(civFrame,hidden);"," $('transport-markers').hidden=hidden;RF22_draw(civFrame,hidden);")
 patch("if(t-RF25_lastPaint>=40)","if(t-RF25_lastPaint>=(mobileDevice?68:40)&&!atlasInput())")
 patch('const seconds=t/1000;', 'dispatch.counts.paints++;const seconds=t/1000;')
-patch("const rails=paths.railway.concat(paths.selectedRail),detail=zoom>=2.5;","const rails=paths.railway.concat(paths.selectedRail),detail=zoom>=2.5,metal=dispatchMetal(c,w,h);")
+patch("const rails=paths.railway.concat(paths.selectedRail),detail=zoom>=2.5;","const rails=paths.railway.concat(paths.selectedRail),detail=zoom>=2.5,metal=dispatchMetal(c,w,h,f);")
 patch("stroke(rails,'#c9a46a',2.65)","stroke(rails,metal,2.65)")
 patch("stroke(rails,'#d5b77b',1.10)","stroke(rails,metal,1.28)")
 patch("if(detail){sleepers(rails);","if(detail){if(!mobileDevice||!atlasInput())sleepers(rails);")
@@ -174,6 +174,9 @@ patch("function advanceZoom(dt){","""function advanceZoom(dt){
 patch("const s=smooth(clamp((performance.now()-a.flightStart)/650,0,1));","""const s=a.terminal?(a.progress||0):smooth(clamp((performance.now()-a.flightStart)/650,0,1));""")
 patch("gain=clamp((s-a.flightGain)","if(a.origin){basis.set(a.origin);gain=s}else gain=clamp((s-a.flightGain)")
 
+patch("87 rail corridors · 38 shipping services","191 station links · 38 shipping services")
+patch("if(zoom>1.45)stroke(rails,'rgba(37,27,20,.82)',detail?3.6:2.2);","const etch=smooth(clamp((zoom-1.35)/1.4,0,1));if(etch>0)stroke(rails,'rgba(37,27,20,'+(.82*etch)+')',1.2+2.4*etch);")
+patch("stroke(rails,metal,2.65);stroke(rails,'#493e2a',.95);","stroke(rails,metal,1.28+1.37*smooth(clamp((zoom-2.5)/.8,0,1)));stroke(rails,'#493e2a',Math.max(.01,.95*smooth(clamp((zoom-2.5)/.8,0,1))));")
 for i in (1,2,3):
  name='iae-assets-%d.js'%i
  data=(base/name).read_text()

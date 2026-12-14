@@ -164,12 +164,17 @@ function officeClose(){
  dispatch.pending=false;officeSite=null;officeShown=false;officeKey='';$('transport-popup').hidden=true;
  $('view').classList.remove('dispatch-open');request();
 }
-function dispatchMetal(c,w,h){
- const x=w*(.5+.36*fxLight[0]),y=h*(.5-.36*fxLight[1]);
- const shine=c.createRadialGradient(x,y,0,x,y,Math.max(w,h)*.76);
+function dispatchMetal(c,w,h,f){
+ // Specular point on the sphere halfway between the sun and the eye.
+ const half=trNorm([fxLight[0],fxLight[1],Math.max(.01,1+fxLight[2])]);
+ const p=civProject(worldFromView(half,f.rot),f);
+ const radius=Math.min(w,h)*.43,blend=smooth(clamp((zoom-1)/2,0,1));
+ const x=w/2+(p?clamp(p[0]-w/2,-radius,radius):radius*half[0])*(1-blend)+radius*fxLight[0]*blend;
+ const y=h/2+(p?clamp(p[1]-h/2,-radius,radius):-radius*half[1])*(1-blend)-radius*fxLight[1]*blend;
+ const shine=c.createRadialGradient(x,y,0,x,y,radius*(1.55+blend));
  const daylight=!$('terminator').checked||fxLight[2]>0;
- const colors=daylight?['#fff2c3','#c2a574','#84663e','#ecd6a1','#816341']:['#ebd6a5','#9a8562','#6f583f','#bea982','#544735'];
- [0,.16,.4,.55,1].forEach((k,i)=>shine.addColorStop(k,colors[i]));return shine;
+ const colors=daylight?['#fff9dc','#ebd9a2','#c2a574','#95734b','#806040']:['#ead8ae','#b79a68','#968058','#75644b','#544735'];
+ [0,.10,.26,.58,1].forEach((k,i)=>shine.addColorStop(k,colors[i]));return shine;
 }
 function RF25_project(r,f,direction){
  const samples=r.samples,parts=[],rot=f.rot,k=f.lens[0],w=f.cw,h=f.ch,limit=Math.max(w,h)*.4;

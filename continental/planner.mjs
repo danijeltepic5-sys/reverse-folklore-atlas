@@ -48,7 +48,9 @@ export function stopNetwork(routes,sites){
   skip.add(pair(a,b));
  }
  const bypass=r=>r.mode==='railway'&&skip.has(pair(r.a,r.b));
- const services=routes.filter(r=>!bypass(r));
+ // Rail is billed per started 20 km per section. Retain each published sea
+ // tariff (which includes passage time) and the fixed portal charge.
+ const services=routes.filter(r=>!bypass(r)).map(r=>r.mode==='railway'?{...r,fare:Math.ceil(r.km/20)}:r);
  const net=timetable({sites,offers:services.map(r=>[r.a,r.b,r.mode,r.minutes,r.fare,r.km])});
  const cache=new Map();
  function plans(from,to){
