@@ -43,6 +43,7 @@ patch('gain=1-.28*deep','gain=zoom<=12?1/(1+Math.max(0,zoom-5)*.08):1/(1.56+.28*
 patch("function RF2_focus(id){RF26_closeTicket();","function RF2_focus(id){document.querySelectorAll('.rf2-expanded').forEach(e=>e.classList.remove('rf2-expanded'));RF26_closeTicket();")
 patch("function RF2_openSite(id){const x=","function RF2_openSite(id){document.querySelectorAll('.rf2-expanded').forEach(e=>e.classList.remove('rf2-expanded'));const x=")
 patch("$('office-status').textContent=!rfTravel?", "$('office-status').textContent=!rfEmbedded?'Preview · book through the forum':!rfTravel?")
+patch('RF22_routes(0).filter','RF22_routes(0,RF23_view()).filter')
 patch('visiblePins:RF2_nodes.filter(r=>!r.b.hidden).length','visiblePins:RF2_nodes.filter(r=>r.b&&!r.b.hidden).length')
 patch('width=Math.min(246,w-32)','width=Math.min(286,w-32)')
 patch('above>=Math.min(322,h*.48)','above>=Math.min(362,h*.48)')
