@@ -37,6 +37,17 @@ with sync_playwright() as p:
    res['start']=page.evaluate('ctReadout()')
    save('globe',4500)
    res['orbit']=page.evaluate('ctReadout()')
+   res['ports']=page.evaluate('ctPortAudit()')
+   assert res['ports']['count']==22 and not res['ports']['missing'] and not res['ports']['noSailings']
+   click('#ct-world')
+   page.select_option('#ct-sun','12')
+   click('#ct-world')
+   save('opposite',1200)
+   res['oppositeSun']=page.evaluate('ctReadout().sun')
+   assert sum(a*b for a,b in zip(res['oppositeSun'],res['orbit']['sun']))<0
+   click('#ct-world')
+   page.select_option('#ct-sun','0')
+   click('#ct-world')
    if m:click('.rf2-mobile button:text-is("Tickets")')
    else:click('#rf2-transport .rf2-primary')
    click('.ct-plan summary')
@@ -54,6 +65,10 @@ with sync_playwright() as p:
    page.wait_for_function('()=>document.querySelector(".office-marker[data-kind=port]:not([hidden])")',timeout=60000)
    save('londra',5500)
    res['near']=page.evaluate('ctReadout()')
+   assert res['near']['height']=='0.04'
+   click('.office-marker[data-kind=station]:visible')
+   save('station')
+   click('#office-close')
    click('.office-marker[data-kind=port]:visible')
    save('port')
    click('#office-routes .office-route:visible')
