@@ -195,3 +195,70 @@ function dispatchService(from,to,mode){
  }
  return true;
 }
+
+// Fit the actual projected line, including ocean bends and elevated portal arcs.
+// Trial rotations use a private basis. Only the winning anchor drives the camera.
+function framePassage(focus=RF23_view()){
+ const strength=$('relief').checked?Number($('strength').value):0;
+ const route=RF22_routes(strength,focus).find(r=>RF23_emphasis(r,focus)===2);
+ if(!route?.samples.length)return;
+ const w=cv.clientWidth,h=cv.clientHeight,d=Math.min(w,h);
+ const drawer=$('transport-popup'),tray=matchMedia('(orientation:portrait) and (max-width:1023px)').matches;
+ let L=0,R=w,T=w<760?42:8,B=h;
+ if(!drawer.hidden){if(tray)B-=drawer.offsetHeight;else R-=drawer.offsetWidth}
+ else if(!$('rf2-ticket').hidden){
+  const box=$('rf2-ticket').getBoundingClientRect(),screen=cv.getBoundingClientRect();
+  if(box.width<w*.65){if(box.left<screen.left+w*.25)L=box.right-screen.left;else R=box.left-screen.left}
+  else if(box.top>screen.top+h*.25)B=box.top-screen.top;
+  else T=box.bottom-screen.top;
+ }else{T+=Math.min(83,h*.21);B-=46}
+ const cx=(L+R)/2,cy=(T+B)/2,fw=Math.max(50,(R-L)*.8),fh=Math.max(50,(B-T)*.76);
+ const pts=route.samples.map(s=>s.visual),mid=trNorm(pts[0].map((x,i)=>x+pts.at(-1)[i]));
+ const radius=pts.reduce((a,p)=>a+Math.hypot(...p),0)/pts.length;
+ const focal=d/(2*Math.tan(Math.PI/12)),d0=Math.hypot(1,focal/(d*.43));
+ const original=basis;
+ function test(z){
+  const scale=Math.min(12,z),blend=Number($('projection').value==='descent')*smooth(clamp((scale-1)/.65,0,1));
+  const k=1/(1.055+(d0-1.055)/scale**3),r=(d*.43*scale*(1-blend)+focal*k*blend)*z/scale;
+  const lens=[k*blend,0,Math.min(.98,localCameraMinQ(z,1+strength))];
+  const f={w,h,cw:w,ch:h,r,lens,rot:basis};
+  let x=cx-w/2,y=h/2-cy;
+  for(let j=0;j<6;j++){
+   const v=spherePoint(x/(r*radius),y/(r*radius),[lens[0]*radius,0,lens[2]/radius]);
+   if(!v)return;
+   basis.set(original);rotateBetween(toView(mid,basis),v);
+   let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+   for(const pt of pts){
+    const p=civProject(pt,f);if(!p)return;
+    left=Math.min(left,p[0]);right=Math.max(right,p[0]);top=Math.min(top,p[1]);bottom=Math.max(bottom,p[1]);
+   }
+   const dx=cx-(left+right)/2,dy=(top+bottom)/2-cy;
+   if(Math.abs(dx)+Math.abs(dy)<1||j===5){
+    if(right-left<=fw&&bottom-top<=fh&&Math.abs(dx)+Math.abs(dy)<8)return {x:x/w,y:y/h,z};
+    return;
+   }
+   x+=dx;y+=dy;
+  }
+ }
+ let best;
+ try{
+  basis=original.slice();
+  let lo=1,hi=24;
+  best=test(lo);
+  for(let i=0;i<12;i++){
+   const z=(lo+hi)/2,a=test(z);
+   if(a){best=a;lo=z}else hi=z;
+  }
+ }finally{basis=original}
+ const {x,y,z}=best||{x:0,y:0,z:1};
+ steadyInspect();edgeCinematic=cameraManualTilt=false;omniDirection[0]=0;omniDirection[1]=-1;
+ const animate=$('motion').checked&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ zoomAnchor={routeFit:true,terminal:true,world:mid,radius,x,y,start:Math.log(zoom),end:Math.log(z),center:false,flightGain:0,flightStart:animate?performance.now():null};
+ targetZoom=z;if(!animate)zoom=z;
+ request();
+}
+let routeResize;
+window.addEventListener('resize',()=>{
+ clearTimeout(routeResize);
+ routeResize=setTimeout(()=>{if(officeShown&&officeSelected!==''&&!dragging)framePassage()},160);
+});

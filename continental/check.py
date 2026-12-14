@@ -59,7 +59,7 @@ with sync_playwright() as p:
    page.select_option('select[aria-label="Transport class"]','railway')
    click('.rf2-route-row:visible')
    page.wait_for_function("()=>dispatchState().open&&dispatchState().kind==='station'",timeout=90000)
-   save('quote')
+   save('quote',3500)
    assert page.locator('#ct-office-begin').is_enabled()
    assert page.locator('#office-routes .office-route[aria-pressed=true]').count()==1
    click('#office-close')
@@ -79,7 +79,8 @@ with sync_playwright() as p:
    click('.dispatch-point[data-id="2"]')
    settled('portal')
    click('#office-routes .office-route:visible')
-   save('gate')
+   save('gate',3500)
+   assert page.locator('#office-close').evaluate("el=>getComputedStyle(el).borderRadius==='50%'")
    click('#dispatch-nav button:text-is("Rail")')
    settled('station')
    save('station')
@@ -93,7 +94,22 @@ with sync_playwright() as p:
    settled('port')
    save('port')
    click('#office-routes .office-route:visible')
-   save('ship')
+   save('first-choice',3600)
+   first=page.evaluate('window.__atlasReadState().routeFocus')
+   page.mouse.move(w*.4,h*.4)
+   page.mouse.down()
+   page.mouse.move(w*.52,h*.46,steps=6)
+   page.mouse.up()
+   page.mouse.wheel(0,-180)
+   save('manual',1200)
+   assert page.evaluate('dispatchState().open')
+   assert first==page.evaluate('window.__atlasReadState().routeFocus')
+   if page.locator('#office-routes .office-route').count()>1:
+    click('#office-routes .office-route:nth-child(2)')
+    save('alternate',3500)
+    assert first!=page.evaluate('window.__atlasReadState().routeFocus')
+    click('#office-routes .office-route:first-child')
+   save('ship',3800)
    res['route']=page.evaluate('window.__atlasReadState().routeFocus')
    assert res['route']['mode']=='ship' and res['route']['to'] is not None
    res['drawer']=page.evaluate('''()=>{const q=id=>document.getElementById(id).getBoundingClientRect(),b=q('transport-popup'),c=q('cv'),s=dispatchState(),p=s.points.find(x=>x.id===48);return {top:b.top-c.top,left:b.left-c.left,width:b.width,height:b.height,x:p?.x,y:p?.y,covered:p&&p.x>=b.left-c.left&&p.x<=b.right-c.left&&p.y>=b.top-c.top&&p.y<=b.bottom-c.top}}''')
@@ -102,7 +118,7 @@ with sync_playwright() as p:
    if m:
     assert res['drawer']['height']<h*.34
     page.set_viewport_size({'width':780,'height':360})
-    save('landscape',1700)
+    save('landscape',3800)
     res['side']=page.locator('#transport-popup').bounding_box()
     assert res['side']['x']>360 and res['side']['height']<320
     page.set_viewport_size({'width':w,'height':h})
@@ -110,7 +126,8 @@ with sync_playwright() as p:
    else:assert res['drawer']['left']>w*.5
    click('#ct-office-begin')
    page.wait_for_function("()=>+document.querySelector('#passage-track').getAttribute('aria-valuenow')>0")
-   save('departure')
+   save('departure',3500)
+   assert page.locator('#passage-progress').evaluate("el=>getComputedStyle(el).backgroundImage==='none'")
    res['sailing']=page.evaluate('ctReadout()')
    res['pinSamples']=page.evaluate("""()=>new Promise(resolve=>{
     const samples=[];function step(){

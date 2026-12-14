@@ -156,7 +156,7 @@
   current=j.from;const at=Date.now();
   trip={...j,id:'preview-'+at,at,eta:at+Math.round(45000*j.weather.factor)};
   window.ctFocus={from:j.from.id,to:j.to.id,mode:j.mode,maritime:j.mode==='ship'};
-  refresh();locate();
+  refresh();panel(false);RF26_closeTicket();officeClose();destinationClose();follow=false;framePassage(window.ctFocus);startGlide();
  }
  function controls(id,status,get){
   const btn=document.createElement('button');btn.type='button';btn.id='ct-'+id;btn.className='ct-board';

@@ -110,8 +110,8 @@ patch("size*(row.minor&&!row.selected?.55:1)", "size*(row.selected?1.9:zoom<1.7?
 patch("political.revision,JSON.stringify(focus),zoom].join","political.revision,JSON.stringify(focus),zoom,officeKind,$('terminator').checked,fxLight[0].toFixed(2),fxLight[1].toFixed(2),mobileDevice&&atlasInput()].join")
 patch("function RF2_markerFrame(){","""window.dispatchState=()=>({counts:{...dispatch.counts},points:RF25_scene?.nodes.map(n=>({id:n.x.id,x:n.p[0],y:n.p[1],members:n.members.map(m=>m.x.id)})),pending:dispatch.pending,open:officeShown,kind:officeKind});
 function RF2_markerFrame(){""")
-patch("cv.addEventListener('pointerdown',e=>{if(e.pointerType", "cv.addEventListener('pointerdown',e=>{if(officeSite)officeClose();if(e.pointerType")
-patch("function adjust(mult,cx,cy,withMomentum=false){","function adjust(mult,cx,cy,withMomentum=false){if(officeSite)officeClose();")
+patch("cv.addEventListener('pointerdown',e=>{if(e.pointerType", "cv.addEventListener('pointerdown',e=>{if(dispatch.pending)officeClose();if(e.pointerType")
+patch("function adjust(mult,cx,cy,withMomentum=false){","function adjust(mult,cx,cy,withMomentum=false){if(zoomAnchor?.routeFit)stopZoom();")
 
 span('function RF25_project(r,f,direction){','function RF25_lengths(part)', '')
 patch("RF2_liveSelected=q;RF2_notice='';","if(dispatchService(RF2_from,q.to.id,q.mode))return;RF2_liveSelected=q;RF2_notice='';")
@@ -125,6 +125,11 @@ if(!desired&&a.terminal){for(let k=.9;k>=0&&!desired;k-=.1)desired=spherePoint(k
 patch('if(!coords)continue;if(row.strength!==civFrame.strength)',"if(!coords)continue;if(self&&window.ctShip&&s?.journey?.mode==='ship'){row.surface=window.ctShip;row.strength=civFrame.strength;}else if(row.strength!==civFrame.strength)")
 patch("p[0].toFixed(1)}px,${(p[1]-offset).toFixed(1)", "p[0].toFixed(2)}px,${(p[1]-offset).toFixed(2)")
 patch("$('passage-fill').style.width=pct+'%';","$('passage-fill').style.transform='scaleX('+(pct/100)+')';")
+patch("rfOfficeStaff(panel);officeValidate();request();};panel.append(row);","rfOfficeStaff(panel);officeValidate();if(dispatch.pending){steadyInspect();cameraMoving=false;officeDraw()}framePassage();request();};panel.append(row);")
+patch("RF2_liveSelected=q;RF2_notice='';RF2_renderRoutes();request();","RF2_liveSelected=q;RF2_notice='';RF2_renderRoutes();framePassage();request();")
+patch("const spinning=$('spin').checked","const spinning=!window.ctFocus&&!RF2_liveSelected&&$('spin').checked")
+patch("stroke(rails,'rgba(37,27,20,.82)'","c.save();c.globalAlpha=.32+.68*smooth(clamp((zoom-1)/1.5,0,1));stroke(rails,'rgba(37,27,20,.82)'")
+patch("else stroke(rails,metal,1.28);","else stroke(rails,metal,.82+.46*smooth(clamp((zoom-1)/1.5,0,1)));c.restore();")
 for i in (1,2,3):
  name='iae-assets-%d.js'%i
  data=(base/name).read_text()

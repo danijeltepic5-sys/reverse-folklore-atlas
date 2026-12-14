@@ -48,7 +48,7 @@
  --ink:#fff0c9;--glaze:#462a12;--rim:#dbb272;--bed:#241708;
  z-index:22;top:12px;width:min(390px,46%);box-sizing:border-box;
  padding:7px 14px 6px;color:var(--ink);font:12px/1.16 Georgia,serif;
- text-shadow:0 1px 3px #000;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--glaze) 85%,transparent) 9% 91%,transparent);
+ text-shadow:0 1px 2px #000,0 0 4px #000,0 0 8px #000;background:none!important;
  border:0;box-shadow:none;
 }
 #iae-lab #view #passage-progress[data-mode="ship"]:not([hidden]){--ink:#edf9ff;--rim:#abd6ef;--glaze:#102e4b;--bed:#0a192d;--metal:linear-gradient(90deg,#6998bf,#e2f2ff,#fff,#b1d6ea,#6998bf)}
@@ -108,3 +108,4 @@
  #iae-lab #view #transport-popup{width:clamp(268px,39%,332px);height:min(82%,336px)}
  #iae-lab #view #transport-popup #office-routes .office-route{padding:4px 6px;min-height:41px}
 }
+#iae-lab #view #transport-popup[data-kind=portal] #office-close{border-radius:50%!important;box-sizing:border-box;min-height:0;min-width:0;padding:0;display:grid;place-items:center;line-height:1!important}
