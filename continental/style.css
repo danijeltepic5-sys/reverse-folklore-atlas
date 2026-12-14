@@ -1,0 +1,16 @@
+#iae-lab .ct-plan{border-block:1px solid #bd9f6655;margin:6px 0;color:#ebd6ac;padding:5px 0;font:14px Georgia,serif}
+#iae-lab .ct-plan summary{cursor:pointer;padding:10px 4px}
+#iae-lab .ct-plan label{display:flex;align-items:center;gap:7px;min-height:36px}
+#iae-lab .ct-plan input{width:16px;height:16px;accent-color:#9b7844}
+#iae-lab .ct-itinerary{display:grid;gap:6px;line-height:1.35;padding:5px}
+#iae-lab .ct-leg{color:#f5e8cd;font:14px Georgia,serif;border:1px solid #bb9a61;border-radius:5px;min-height:44px;text-align:left;background:linear-gradient(130deg,#5d3441,#19382f 80%);padding:7px;cursor:pointer}
+#iae-lab .ct-leg small{display:block;font:12px system-ui;color:#dfbd82}
+#iae-lab .ct-leg:hover,#iae-lab .ct-leg:focus-visible{filter:brightness(1.2)}
+#iae-lab #destination-card{background:radial-gradient(ellipse at top left,#76435288,transparent 72%),repeating-linear-gradient(132deg,#fff2ca04 0 1px,transparent 1px 4px),linear-gradient(145deg,#452632,#14352d 80%);border-color:#cba76b;box-shadow:0 12px 30px #0009,inset 0 0 0 2px #221918,inset 0 0 0 3px #dabb7c55}
+#iae-lab #destination-dialog #destination-card #destination-name{font:normal 18px/1.1 Georgia;color:#ffe6b3}
+#iae-lab #destination-dialog #destination-footer{gap:4px;padding:5px 7px}
+#iae-lab #destination-dialog #destination-footer :is(a,button){min-height:31px;font:11px/1.1 Georgia,serif;padding:3px}
+#iae-lab #destination-card .destination-theme{scroll-snap-align:start}
+#iae-lab #destination-card .destination-theme:hover{border-color:#ffe4ab}
+#iae-lab #destination-belt{scrollbar-width:thin;scrollbar-color:#9d8253 transparent}
+@media (prefers-reduced-motion:reduce){#iae-lab .ct-leg,#iae-lab #destination-card{transition:none!important}}
