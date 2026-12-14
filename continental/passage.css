@@ -1,0 +1,19 @@
+#iae-lab #ct-dock{position:absolute;z-index:30;right:12px;bottom:12px;display:flex;gap:5px;color:#f4e2bb;font:14px Georgia,serif}
+#iae-lab #ct-dock button,#iae-lab #view .ct-board,#iae-lab #ct-panel{background:linear-gradient(130deg,#48252a,#16382e 70%);border:1px solid #c6a269;border-radius:7px;box-shadow:0 3px 12px #0008,inset 0 0 0 3px #16161270;color:#ffe2a4;font:600 14px Georgia,serif;padding:9px;cursor:pointer}
+#iae-lab #ct-locate{max-width:min(40vw,240px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#iae-lab #ct-panel{position:absolute;bottom:46px;right:0;width:min(300px,88vw);padding:14px;background:linear-gradient(145deg,#42242a,#102923 60%);cursor:auto;max-height:68vh;overflow:auto}
+#iae-lab #ct-panel label{display:flex;align-items:center;gap:6px;margin:6px 0;color:#f6eacf;font:13px system-ui}
+#iae-lab #ct-panel select{margin-left:auto;width:68%;min-height:33px;color:#ffebbf;background:#142421;border:1px solid #876e47}
+#iae-lab #ct-switches{display:grid;grid-template-columns:1fr 1fr}
+#iae-lab #ct-switches input{width:16px;height:16px;accent-color:#94603c}
+#iae-lab #ct-report,#iae-lab #ct-stats{display:block;white-space:pre-line;font:12px/1.6 system-ui;color:#f1ddb7;margin:8px 0}
+#iae-lab #view .ct-board{display:block;width:100%;font-size:13px;flex:none;min-height:38px;background:linear-gradient(#814239,#48252a)}
+#iae-lab #view .ct-board:disabled{opacity:.68}
+#iae-lab #view #transport-popup #office-body{display:flex;flex-direction:column;box-sizing:border-box}
+#iae-lab #view #transport-popup #office-routes{flex:1 1 auto;min-height:65px;max-height:17vh;overflow-y:auto;overscroll-behavior:contain}
+#iae-lab #view #transport-popup #office-body>*:not(#office-routes){flex-shrink:0}
+#iae-lab #view #passage-progress:not([hidden]){top:48px;z-index:22;background:#12241fed;padding:9px 14px;border:1px solid #be9b65;border-radius:8px;width:min(78%,350px)}
+#iae-lab #view #travel-pin:not([hidden]){display:block!important;z-index:15}
+#iae-lab #view .rf2-edition{display:none}
+@media(min-width:900px){#iae-lab #ct-dock{right:50%;transform:translateX(50%)}#iae-lab #ct-panel{right:50%;transform:translateX(50%)}}
+@media(max-width:480px){#iae-lab #ct-dock{bottom:13px;right:8px}#iae-lab #ct-dock button{font-size:12px}}
