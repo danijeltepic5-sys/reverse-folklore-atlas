@@ -10,7 +10,7 @@
  <div id="ct-switches"></div><small id="ct-stats"></small></section>`;
  view.append(dock);
  const origin=political.locations.find(x=>x.source==='f8'&&!x.parent)||civLocation(1);
- let current=trSite(origin),trip=null,follow=false,auto=true,grid='auto',spin=true;
+ let current=trSite(origin),trip=null,follow=false,auto=true,grid='auto';
  travelActor={account:900000001,character:'You'};
  travelLedger=RFTravelCore.empty(SURVEY_DATA.revision);
  trStateCompute=()=>({current,journey:trip,status:trip?'in-transit':'present',progress:trip?clamp((Date.now()-trip.at)/(trip.eta-trip.at),0,1):0});
@@ -39,7 +39,7 @@
    if(pos)zoomAnchor={world:civDirection(...pos),radius:Math.hypot(...civSurface(...pos,$('relief').checked?Number($('strength').value):0)),x:0,y:0,start:Math.log(zoom),end:Math.log(targetZoom),center:false};
   }
  };
- const stop=()=>{follow=false};
+ const stop=e=>{if(!dock.contains(e.target))follow=false};
  for(const type of ['pointerdown','wheel'])view.addEventListener(type,stop,{capture:true,passive:true});
  const select=(dst,src)=>{for(const o of $(src).options)$(dst).append(o.cloneNode(true))};
  select('ct-map','pol-map');select('ct-grid','density');select('ct-lod','terrainLOD');
@@ -55,9 +55,9 @@
   const id=toggles[i],l=document.createElement('label');
   l.innerHTML='<input type="checkbox" id="ct-'+id+'">'+label;
   $('ct-switches').append(l);$(id).checked=true;
-  $('ct-'+id).onchange=e=>{if(id==='spin')spin=e.target.checked;change(id,e.target.checked)};
+  $('ct-'+id).onchange=e=>{change(id,e.target.checked)};
  }
- $('spin').addEventListener('change',()=>spin=$('spin').checked);
+
  $('density').value='16';$('grid').checked=true;
  const light=document.querySelector('#rf2-transport .rf2-primary:last-of-type');
  function report(){
@@ -73,7 +73,7 @@
  $('ct-world').onclick=()=>panel($('ct-panel').hidden);
  document.addEventListener('pointerdown',e=>{if(!dock.contains(e.target))panel(false)},true);
  document.addEventListener('keydown',e=>{if(e.key==='Escape')panel(false)});
- function locate(){panel(false);RF26_closeTicket();officeClose();destinationClose();trLocate();follow=!!trip;$('spin').checked=spin}
+ function locate(){panel(false);RF26_closeTicket();officeClose();destinationClose();trLocate();follow=!!trip}
  $('ct-locate').onclick=locate;
  function refresh(){
   invalidate();trRender();request();
@@ -120,7 +120,7 @@
     current=trip.to;trip=null;window.ctFocus=null;const centre=follow;follow=false;
     refresh();if(centre)locate();if(officeSite)officePopulate();if(!$('rf2-ticket').hidden)RF2_renderRoutes();
    }else{
-    passageUpdate(trState());$('passage-eta').textContent='Preview · '+Math.ceil((trip.eta-Date.now())/1000)+'s';request();
+    passageUpdate(trState());request();
    }
   }
  },125);
