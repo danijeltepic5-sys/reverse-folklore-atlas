@@ -154,9 +154,163 @@ function sphericalBlend(a,b,t){
  return v;
 }
 
+// Periodic procedural pigment tile; does not alter geography or create new height data.
+function buildSurfaceTile(size=128){
+ if(!Number.isInteger(size)||size<32||size>256||(size&(size-1)))throw RangeError("Power-of-two tile size required");
+ const bytes=new Uint8Array(size*size*4);
+ function noise(x,y,period,seed){
+  const xx=x*period/size,yy=y*period/size,ix=Math.floor(xx),iy=Math.floor(yy),u=xx-ix,v=yy-iy;
+  const a=u*u*(3-2*u),b=v*v*(3-2*v);
+  function at(i,j){let h=Math.imul((i%period+period)%period+1,374761393)^Math.imul((j%period+period)%period+1,668265263)^Math.imul(seed,1274126177);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967295;}
+  return (at(ix,iy)*(1-a)+at(ix+1,iy)*a)*(1-b)+(at(ix,iy+1)*(1-a)+at(ix+1,iy+1)*a)*b;
+ }
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=(y*size+x)*4;
+  const broad=noise(x,y,4,5),mid=noise(x,y,8,17),fine=noise(x,y,16,41),grain=noise(x,y,32,71);
+  bytes[i]=Math.round(255*(.48*broad+.32*mid+.20*fine));
+  bytes[i+1]=Math.round(255*(.55*mid+.3*fine+.15*grain));
+  bytes[i+2]=Math.round(255*(.45*fine+.55*grain));
+  bytes[i+3]=255;
+ }
+ return bytes;
+}
+
+function sharedCornerRelief(mesh,canon){
+ const sum=new Float64Array(mesh.corners.length),count=new Uint16Array(mesh.corners.length),water=new Uint8Array(mesh.corners.length);
+ for(const c of mesh.cells)for(const k of c.cornerIds){if(canon?.land?.[c.id]){sum[k]+=Math.max(0,Math.min(1,canon.relief[c.id]));count[k]++;}else water[k]=1;}
+ return Float32Array.from(sum,(v,k)=>!water[k]&&count[k]?v/count[k]:0);
+}
+
+// Original Atlas I overview images; no generated replacement or altered geographic UVs.
+function overviewSize(zoom,maxTexture,deviceMemory=0,mobile=false,highPrecision=true){
+ const cap=Math.min(maxTexture,highPrecision?4096:1024);
+ if(cap<1024)return 0;
+ if(zoom>=4&&cap>=4096&&deviceMemory>=6&&!mobile)return 4096;
+ if(zoom>=1.8&&cap>=2048&&(deviceMemory===0||deviceMemory>=3))return 2048;
+ return 1024;
+}
+
+function validateOverviewRecord(record,size){
+ if(!record||record.width!==size||record.height!==size/2||!Number.isInteger(record.encodedLength)||record.encodedLength<=0||record.encodedLength>2000000||!Array.isArray(record.parts)||record.parts.length<1||record.parts.length>5||!record.parts.every((p,i)=>p===size+"-"+i+".b64"))throw Error("Invalid overview manifest");
+ return record;
+}
+
+async function fetchOverview(base,size,fetcher=fetch){
+ const manifestResponse=await fetcher(new URL("manifest.json",base));if(!manifestResponse.ok)throw Error("Overview manifest unavailable");
+ const record=validateOverviewRecord((await manifestResponse.json())[size],size);
+ let encoded="";
+ for(const part of record.parts){const response=await fetcher(new URL(part,base));if(!response.ok)throw Error("Overview asset unavailable");encoded+=(await response.text()).trim();}
+ if(encoded.length!==record.encodedLength||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)||encoded.length%4)throw Error("Incomplete overview asset");
+ return "data:image/webp;base64,"+encoded;
+}
+
+// Atlas I's original 8192x4096 texture: 32x16 independently addressable
+// 256px interiors with one-pixel gutters on all four sides.
+const REGION_COLS=32,REGION_ROWS=16,REGION_TILE=258;
+function regionAddress(x,y){
+ if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||x>=32||y<0||y>=16)throw RangeError("Invalid regional tile");
+ return {key:y*32+x,pack:"8k-"+Math.floor(x/8)+"-"+Math.floor(y/4)+".json",index:(y%4)*8+x%8};
+}
+function regionUV(p){
+ const u=Math.atan2(p[0],p[2])/(2*Math.PI)+.5,v=.5-Math.asin(Math.max(-1,Math.min(1,p[1])))/Math.PI;
+ return [u-Math.floor(u),Math.max(0,Math.min(1-1e-9,v))];
+}
+function visibleRegions(m,l,limit=16){
+ const hits=new Map();
+ for(let j=0;j<13;j++)for(let i=0;i<17;i++){
+  const sx=(i/16-.5),sy=(.5-j/12),p=lensRay(sx*l.w/l.r,sy*l.h/l.r,l);if(!p)continue;
+  const world=[m[0]*p[0]+m[3]*p[1]+m[6]*p[2],m[1]*p[0]+m[4]*p[1]+m[7]*p[2],m[2]*p[0]+m[5]*p[1]+m[8]*p[2]],uv=regionUV(world);
+  const x=Math.floor(uv[0]*32),y=Math.floor(uv[1]*16),key=y*32+x;
+  hits.set(key,(hits.get(key)||0)+2-Math.hypot(sx,sy));
+ }
+ return [...hits].sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,limit).map(([key])=>regionAddress(key%32,Math.floor(key/32)));
+}
+function validateRegionPack(a){
+ if(!Array.isArray(a)||a.length!==32||a.some(s=>typeof s!=="string"||s.length>26000||s.length<24||s.length%4||!s.startsWith("UklGR")||!/^[A-Za-z0-9+/]+={0,2}$/.test(s)))throw Error("Invalid 8K regional pack");
+ return a;
+}
+function createRegionalStream(gl,{base=null,mobile=false,highPrecision=true,maxTexture=0,fetcher=fetch}={}){
+ const side=mobile?4:6,size=side*REGION_TILE,capacity=side*side;
+ const atlas=gl.createTexture(),index=gl.createTexture();
+ const packs=new Map(),residents=new Map(),failed=new Set(),badPacks=new Set();
+ let disposed=false,disabled=!base||!highPrecision||maxTexture<size,allocated=false,view=null,epoch=0,planned=-1,wanted=[],timer=0,busy=false,notify=()=>{},stamp=0,abort=null;
+ function bind(unit,texture){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture);}
+ function configure(unit,texture,filter,w,h,pixels){
+  bind(unit,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
+ }
+ configure(2,atlas,gl.LINEAR,1,1,new Uint8Array([0,0,0,255]));
+ configure(3,index,gl.NEAREST,32,16,new Uint8Array(32*16*4));gl.activeTexture(gl.TEXTURE0);
+ function write(key,slot){
+  const rgba=slot===null?[0,0,0,0]:[slot%side,Math.floor(slot/side),0,255];
+  bind(3,index);gl.texSubImage2D(gl.TEXTURE_2D,0,key%32,Math.floor(key/32),1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(rgba));gl.activeTexture(gl.TEXTURE0);
+  if(gl.getError()!==gl.NO_ERROR){disabled=true;throw Error("Regional lookup upload");}
+ }
+ function schedule(delay=180){
+  clearTimeout(timer);if(disabled||disposed||!view||busy||document.hidden)return;
+  timer=setTimeout(pump,delay);
+ }
+ async function packFor(a){
+  if(packs.has(a.pack)){const p=packs.get(a.pack);packs.delete(a.pack);packs.set(a.pack,p);return p;}
+  if(badPacks.has(a.pack))throw Error("Regional pack unavailable");
+  const controller=new AbortController();abort=controller;const timeout=setTimeout(()=>controller.abort(),12000);
+  try{
+   const res=await fetcher(new URL(a.pack,base),{signal:controller.signal});if(!res.ok)throw Error("Regional HTTP "+res.status);
+   const p=validateRegionPack(await res.json());if(disposed)throw Error("Regional stream disposed");
+   packs.set(a.pack,p);while(packs.size>4)packs.delete(packs.keys().next().value);return p;
+  }catch(e){if(!disposed)badPacks.add(a.pack);throw e;}
+  finally{clearTimeout(timeout);if(abort===controller)abort=null;}
+ }
+ function allocate(){
+  if(allocated)return true;
+  configure(2,atlas,gl.LINEAR,size,size,null);gl.activeTexture(gl.TEXTURE0);
+  if(gl.getError()!==gl.NO_ERROR){disabled=true;return false;}allocated=true;return true;
+ }
+ async function pump(){
+  if(disposed||disabled||busy||!view||document.hidden)return;
+  const startEpoch=epoch;
+  if(planned!==epoch){
+   wanted=visibleRegions(view.m,view.l,capacity);planned=epoch;
+   for(const a of wanted){const r=residents.get(a.key);if(r)r.used=++stamp;}
+  }
+  const a=wanted.find(a=>!residents.has(a.key)&&!failed.has(a.key)&&!badPacks.has(a.pack));if(!a)return;
+  busy=true;
+  try{
+   const p=await packFor(a);if(disposed||startEpoch!==epoch||document.hidden)return;
+   const im=new Image();im.decoding="async";im.src="data:image/webp;base64,"+p[a.index];await im.decode();
+   if(disposed||startEpoch!==epoch||document.hidden)return;
+   if(im.naturalWidth!==258||im.naturalHeight!==258)throw Error("Regional image dimensions");
+   if(!allocate())return;
+   const used=new Set([...residents.values()].map(r=>r.slot));let slot=0;while(used.has(slot))slot++;
+   if(slot>=capacity){
+    const needed=new Set(wanted.map(a=>a.key)),victim=[...residents].filter(([key])=>!needed.has(key)).sort((a,b)=>a[1].used-b[1].used)[0];
+    if(!victim)return;
+    slot=victim[1].slot;write(victim[0],null);residents.delete(victim[0]);
+   }
+   bind(2,atlas);gl.texSubImage2D(gl.TEXTURE_2D,0,(slot%side)*258,Math.floor(slot/side)*258,gl.RGBA,gl.UNSIGNED_BYTE,im);gl.activeTexture(gl.TEXTURE0);
+   if(gl.getError()!==gl.NO_ERROR)throw Error("Regional texture upload");
+   write(a.key,slot);residents.set(a.key,{slot,used:++stamp});notify();
+  }catch(e){if(!disposed&&startEpoch===epoch){failed.add(a.key);console.warn("Atlas regional overview fallback:",e.message);if(disabled)notify();}}
+  finally{busy=false;if(!disposed&&!disabled&&view)schedule(startEpoch===epoch?65:180);}
+ }
+ const visibility=()=>{if(!document.hidden)schedule();};document.addEventListener("visibilitychange",visibility);
+ return {update(m,l,overviewReady,onReady){
+  if(onReady)notify=onReady;
+  const next=!disabled&&overviewReady&&l.zoom>=3.2?{m:Array.from(m),l:{...l}}:null;
+  const changed=!!next!==!!view||!!next&&!!view&&(next.m.some((x,i)=>x!==view.m[i])||["zoom","w","h","r","k","qx","qy"].some(k=>next.l[k]!==view.l[k]));
+  if(changed){view=next;epoch++;clearTimeout(timer);schedule();}
+  // Rebind on every draw. Other renderer operations use units 0 and 1.
+  bind(2,atlas);bind(3,index);gl.activeTexture(gl.TEXTURE0);
+  return {ready:!!view&&allocated&&residents.size>0,size,mix:Math.max(0,Math.min(1,(l.zoom-3.2)/1.3))};
+ },diagnostics:()=>({enabled:!disabled,allocated,resident:residents.size,capacity,bytes:allocated?size*size*4+2048:2052,failed:failed.size,badPacks:badPacks.size,packs:packs.size}),dispose(){
+  disposed=true;clearTimeout(timer);abort?.abort();document.removeEventListener("visibilitychange",visibility);packs.clear();residents.clear();gl.deleteTexture(atlas);gl.deleteTexture(index);
+ }};
+}
+
 const vertexShader=`
 attribute vec3 aPoint;
-attribute vec3 aColor;
+attribute vec4 aColor;
 attribute vec4 aSurface;
 uniform mat3 uView;
 uniform vec2 uScale;
@@ -164,9 +318,9 @@ uniform vec3 uLens;
 uniform vec3 uRight;
 uniform vec3 uUp;
 uniform vec3 uForward;
-varying mediump vec3 vColor;
+varying mediump vec4 vColor;
 varying ATLAS_WORLD_PREC vec3 vNormal;
-varying mediump vec3 vWorld;
+varying ATLAS_WORLD_PREC vec3 vWorld;
 varying mediump vec4 vSurface;
 void main(){
  vec3 p=uView*aPoint;
@@ -185,23 +339,67 @@ void main(){
 }`;
 const fragmentShader=`
 precision mediump float;
-varying mediump vec3 vColor;
+varying mediump vec4 vColor;
 varying ATLAS_WORLD_PREC vec3 vNormal;
-varying mediump vec3 vWorld;
+varying ATLAS_WORLD_PREC vec3 vWorld;
 varying mediump vec4 vSurface;
 uniform float uDetail;
-float grain(vec3 p){
- vec3 v=fract(p*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);
+uniform sampler2D uSurfaceTile;
+uniform sampler2D uOverview;
+uniform float uOverviewReady;
+uniform sampler2D uRegionAtlas;
+uniform sampler2D uRegionIndex;
+uniform float uRegionMix;
+uniform float uRegionAtlasSize;
+vec3 surfacePigment(vec3 p,vec3 n){
+ vec3 w=abs(n);w*=w;w*=w;w/=max(.001,w.x+w.y+w.z);
+ return texture2D(uSurfaceTile,p.yz*22.0).rgb*w.x
+      +texture2D(uSurfaceTile,p.xz*22.0).rgb*w.y
+      +texture2D(uSurfaceTile,p.xy*22.0).rgb*w.z;
 }
 void main(){
  vec3 n=normalize(vNormal),world=normalize(vWorld);
  float land=step(.5,vSurface.z),relief=vSurface.w;
- float light=.81+.19*max(0.0,dot(n,normalize(vec3(-.3,.5,1.0))));
+ vec3 sun=normalize(vec3(-.3,.5,1.0));
+ vec3 shadedNormal=n;
+ #ifdef ATLAS_DERIVATIVES
+ // Differentiate the continuous relief field, not categorical cell colors.
+ // Visual normal only: the geometry, camera and picking stay identical.
+ vec3 reliefPoint=n*(1.0+relief*.009);
+ vec3 slope=cross(dFdx(reliefPoint),dFdy(reliefPoint));
+ float slopeLen=length(slope);
+ if(slopeLen>0.0){
+  slope/=slopeLen;
+  if(dot(slope,n)<0.0)slope=-slope;
+  shadedNormal=normalize(mix(n,slope,land*.60*uDetail));
+ }
+ #endif
+ float light=.81+.19*max(0.0,dot(n,sun));
+ light+=land*.24*(dot(shadedNormal,sun)-dot(n,sun));
  float rim=pow(1.0-max(0.0,n.z),3.0);
- vec3 col=vColor*light;
- // World-fixed, subtle pigment variation; no invented terrain elevations.
- float pigment=grain(floor(world*160.0))-.5;
- col+=vec3(pigment*.035*uDetail)*(0.5+0.5*land);
+ vec3 base=vColor.rgb;
+ if(uOverviewReady>.5){
+  vec2 uv=vec2(fract(atan(world.x,world.z)/6.283185307+.5),.5-asin(clamp(world.y,-1.0,1.0))/3.141592654);
+  vec3 original=texture2D(uOverview,uv).rgb;
+  if(uRegionMix>.001){
+   vec2 grid=vec2(fract(uv.x),clamp(uv.y,0.0,.999999))*vec2(32.0,16.0);
+   vec4 cell=texture2D(uRegionIndex,(floor(grid)+.5)/vec2(32.0,16.0));
+   if(cell.a>.5){
+    vec2 slot=floor(cell.rg*255.0+.5);
+    vec2 tileUV=(slot*258.0+1.0+fract(grid)*256.0)/uRegionAtlasSize;
+    original=mix(original,texture2D(uRegionAtlas,tileUV).rgb,uRegionMix);
+   }
+  }
+  base=mix(original,mix(original,vColor.rgb,.57),vColor.a);
+ }
+ vec3 col=base*light;
+ // Mipmapped world-fixed texture: continuous triplanar blending, no longitude seam.
+ // Uniform zoom branch avoids texture samples at planetary scale.
+ if(uDetail>.005){
+  vec3 pigment=surfacePigment(world,world)-vec3(.5);
+  float detail=(pigment.r*.10+pigment.g*.08+pigment.b*.045)*uDetail;
+  col*=1.0+detail*mix(.20,1.0,land);
+ }
  col=mix(col,col*vec3(1.06,1.035,.96),land*relief*.32);
  col=mix(col,vec3(.36,.48,.51),rim*.075);
  // Each triangle fan's outer edge has a constant geographic classification.
@@ -212,7 +410,7 @@ void main(){
  #endif
  float edge=(1.0-smoothstep(width*.2,width*1.7,vSurface.x))*step(.5,kind);
  vec3 ink=kind<1.5?vec3(.14,.24,.23):vec3(.78,.66,.43);
- col=mix(col,ink,edge*(kind<1.5?.62:.82));
+ col=mix(col,ink,edge*(kind<1.5?.62*(1.0-uOverviewReady):.82));
  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
 }`;
 function makeRenderGeometry(mesh,palette){
@@ -237,9 +435,9 @@ function makePackedGeometry(mesh,palette,canon){
  const count=mesh.cells.reduce((s,c)=>s+c.cornerIds.length*3,0),buffer=new ArrayBuffer(count*20),f=new DataView(buffer),b=new Uint8Array(buffer);
  const rgb=s=>{if(/^#[0-9a-f]{6}$/i.test(s))return [1,3,5].map(i=>parseInt(s.slice(i,i+2),16));const m=s.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);if(m)return m.slice(1).map(Number);throw Error("Unsupported palette "+s);};
  const owner=canon?.world.owners,province=canon?.world.provinceOwners,land=canon?.land,relief=canon?.relief;
- let offset=0;const boundaries=[0,0,0,0];
+ let offset=0;const boundaries=[0,0,0,0],cornerRelief=sharedCornerRelief(mesh,canon);
  for(const c of mesh.cells){
-  const id=c.id,color=rgb(palette[id]),isLand=land?land[id]:1,h=Math.max(0,Math.min(255,Math.round((relief?.[id]??0)*255)));
+  const id=c.id,color=rgb(palette[id]),isLand=land?land[id]:1,h=isLand?Math.max(0,Math.min(255,Math.round((relief?.[id]??0)*255))):0;
   for(let k=0;k<c.cornerIds.length;k++){
    const n=c.neighbors[k];
    const edge=land&&land[id]!==land[n]?1:owner&&owner[id]!==owner[n]?2:province&&province[id]!==province[n]?3:0;
@@ -247,26 +445,72 @@ function makePackedGeometry(mesh,palette,canon){
    const pts=[c.center,mesh.corners[c.cornerIds[k]],mesh.corners[c.cornerIds[(k+1)%c.cornerIds.length]]];
    for(let j=0;j<3;j++){
     const p=pts[j];for(let d=0;d<3;d++)f.setFloat32(offset+d*4,p[d],true);
-    b.set(color,offset+12);b[offset+16]=j===0?255:0;b[offset+17]=edge;b[offset+18]=isLand?255:0;b[offset+19]=h;offset+=20;
+    b.set(color,offset+12);b[offset+15]=owner?.[id]&&canon.countries.has(owner[id])?255:0;b[offset+16]=j===0?255:0;b[offset+17]=edge;b[offset+18]=isLand?255:0;b[offset+19]=j===0?h:Math.round(cornerRelief[c.cornerIds[(k+j-1)%c.cornerIds.length]]*255);offset+=20;
    }
   }
  }
  return {buffer,count,boundaries};
 }
 
-function createCanonRenderer(canvas,mesh,palette,canon){
+function createCanonRenderer(canvas,mesh,palette,canon,{overviewBase=null}={}){
  const gl=canvas.getContext("webgl",{alpha:true,antialias:true,depth:true,preserveDrawingBuffer:false});
  if(!gl)throw Error("WebGL is unavailable on this device");
  function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
  const derivatives=gl.getExtension('OES_standard_derivatives');
- const vs=shader(gl.VERTEX_SHADER,vertexShader),fs=shader(gl.FRAGMENT_SHADER,(derivatives?'#extension GL_OES_standard_derivatives : enable\n#define ATLAS_DERIVATIVES 1\n':'')+fragmentShader),program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);
+ const highPrecision=!!gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT)?.precision,worldPrecision='#define ATLAS_WORLD_PREC '+(highPrecision?'highp':'mediump')+'\n';
+ const vs=shader(gl.VERTEX_SHADER,worldPrecision+vertexShader),fs=shader(gl.FRAGMENT_SHADER,(derivatives?'#extension GL_OES_standard_derivatives : enable\n#define ATLAS_DERIVATIVES 1\n':'')+worldPrecision+(highPrecision?fragmentShader.replace('precision mediump float;','precision highp float;'):fragmentShader)),program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);
  const data=makePackedGeometry(mesh,palette,canon),count=data.count,buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data.buffer,gl.STATIC_DRAW);
- const attrs=["aPoint","aColor","aSurface"].map(x=>gl.getAttribLocation(program,x)),uniforms=Object.fromEntries(["uView","uScale","uLens","uRight","uUp","uForward","uDetail"].map(x=>[x,gl.getUniformLocation(program,x)]));
- gl.useProgram(program);for(const a of attrs)gl.enableVertexAttribArray(a);gl.vertexAttribPointer(attrs[0],3,gl.FLOAT,false,20,0);gl.vertexAttribPointer(attrs[1],3,gl.UNSIGNED_BYTE,true,20,12);gl.vertexAttribPointer(attrs[2],4,gl.UNSIGNED_BYTE,true,20,16);
+ const attrs=["aPoint","aColor","aSurface"].map(x=>gl.getAttribLocation(program,x)),uniforms=Object.fromEntries(["uView","uScale","uLens","uRight","uUp","uForward","uDetail","uSurfaceTile","uOverview","uOverviewReady","uRegionAtlas","uRegionIndex","uRegionMix","uRegionAtlasSize"].map(x=>[x,gl.getUniformLocation(program,x)]));
+ gl.useProgram(program);for(const a of attrs)gl.enableVertexAttribArray(a);gl.vertexAttribPointer(attrs[0],3,gl.FLOAT,false,20,0);gl.vertexAttribPointer(attrs[1],4,gl.UNSIGNED_BYTE,true,20,12);gl.vertexAttribPointer(attrs[2],4,gl.UNSIGNED_BYTE,true,20,16);
+ const texture=gl.createTexture();
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,128,128,0,gl.RGBA,gl.UNSIGNED_BYTE,buildSurfaceTile());
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.generateMipmap(gl.TEXTURE_2D);gl.uniform1i(uniforms.uSurfaceTile,0);
+ // One resident overview, temporary replacement only during upload. Never block initial drawing.
+ let overview=gl.createTexture(),loaded=0,desired=0,loading=false,quietTimer=0,lastDraw=0,notify=()=>{},disposed=false;
+ const failed=new Set(),maxTexture=gl.getParameter(gl.MAX_TEXTURE_SIZE),mobile=matchMedia("(pointer:coarse)").matches,memory=Number(navigator.deviceMemory||0);
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,overview);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,128,128,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.uniform1i(uniforms.uOverview,1);gl.activeTexture(gl.TEXTURE0);
+ const regions=createRegionalStream(gl,{base:overviewBase?new URL("../regions/",overviewBase):null,mobile,highPrecision,maxTexture});
+ gl.uniform1i(uniforms.uRegionAtlas,2);gl.uniform1i(uniforms.uRegionIndex,3);
+ function schedule(){
+  clearTimeout(quietTimer);
+  if(!overviewBase||disposed||loading||desired<=loaded)return;
+  if(![1024,2048,4096].some(s=>s>loaded&&s<=desired&&!failed.has(s)))return;
+  quietTimer=setTimeout(loadNext,220);
+ }
+ async function loadNext(){
+  if(disposed||loading||document.hidden)return;
+  if(performance.now()-lastDraw<210){schedule();return;}
+  const size=[1024,2048,4096].find(s=>s>loaded&&s<=desired&&!failed.has(s));if(!size)return;
+  loading=true;
+  try{
+   const src=await fetchOverview(overviewBase,size),im=new Image();im.decoding="async";im.src=src;await im.decode();
+   if(im.naturalWidth!==size||im.naturalHeight!==size/2)throw Error("Overview image dimensions");
+   // Wait for camera input to settle before an expensive mobile texture upload.
+   while(!disposed&&(document.hidden||performance.now()-lastDraw<210))await new Promise(r=>setTimeout(r,220));
+   if(disposed)return;
+   const candidate=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,candidate);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,im);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
+   const error=gl.getError();if(error!==gl.NO_ERROR){gl.deleteTexture(candidate);gl.bindTexture(gl.TEXTURE_2D,overview);gl.activeTexture(gl.TEXTURE0);throw Error("Overview texture upload "+error);}
+   gl.deleteTexture(overview);overview=candidate;loaded=size;gl.activeTexture(gl.TEXTURE0);notify();
+  }catch(error){failed.add(size);console.warn("Atlas overview retained:",error.message);}
+  finally{loading=false;schedule();}
+ }
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)schedule();});
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.frontFace(gl.CCW);gl.clearColor(0,0,0,0);
- let lost=false;canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;canvas.dispatchEvent(new Event("atlasrenderlost"));});canvas.addEventListener("webglcontextrestored",()=>canvas.dispatchEvent(new Event("atlasrenderrestore")));
- return {triangles:count/3,bufferBytes:data.buffer.byteLength,draw(m,l){
+ let lost=false;canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;disposed=true;clearTimeout(quietTimer);regions.dispose();canvas.dispatchEvent(new Event("atlasrenderlost"));});canvas.addEventListener("webglcontextrestored",()=>canvas.dispatchEvent(new Event("atlasrenderrestore")));
+ return {triangles:count/3,bufferBytes:data.buffer.byteLength,surfaceTextureBytes:87380,overviewDiagnostics:()=>({loaded,desired,loading,failed:[...failed]}),regionalDiagnostics:()=>regions.diagnostics(),draw(m,l,onReady){
   if(lost)return;
+  lastDraw=performance.now();if(onReady)notify=onReady;
+  desired=overviewBase?overviewSize(l.zoom,maxTexture,memory,mobile,highPrecision):0;schedule();
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,overview);gl.activeTexture(gl.TEXTURE0);gl.uniform1f(uniforms.uOverviewReady,loaded?1:0);
+  const region=regions.update(m,l,loaded>0,notify);gl.uniform1f(uniforms.uRegionMix,region.ready?region.mix:0);gl.uniform1f(uniforms.uRegionAtlasSize,region.size);
   const b=lensBasis(l);gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix3fv(uniforms.uView,false,new Float32Array([m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]]));
   gl.uniform2f(uniforms.uScale,2*l.r/l.w,2*l.r/l.h);gl.uniform3f(uniforms.uLens,l.k,l.qx,l.qy);
@@ -362,7 +606,7 @@ const palette=mesh.cells.map(c=>{const i=c.id,owner=countries.get(world.owners[i
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=x=>x*x*(3-2*x),reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 let renderer;
-try{renderer=createCanonRenderer(canvas,mesh,palette,canon);}
+try{renderer=createCanonRenderer(canvas,mesh,palette,canon,{overviewBase:document.getElementById('orbit-stars')?new URL('./assets/overview/',document.baseURI):null});}
 catch(error){
  const status=$("renderStatus");status.hidden=false;status.textContent="Cinematic graphics could not initialize on this device. ";
  const a=document.createElement("a");a.href="https://github.com/danijeltepic5-sys/reverse-folklore-atlas/blob/atlas-ii/atlas-ii/canon-preview.html";a.textContent="Canvas preview file";status.append(a);
@@ -410,7 +654,7 @@ function updateCamera(t,dt){
 }
 function draw(t){
  frame=0;if(!view)return;const dt=last?clamp(t-last,1,50):16;last=t;updateCamera(t,dt);const l=getLens(),{w,h}=view;
- renderer.draw(orientation,l);
+ renderer.draw(orientation,l,request);
  const project=p=>{const q=projectLens(transformView(orientation,p),l);return q?{x:w/2+q.x*l.r,y:h/2-q.y*l.r,z:q.z}:null;};
  drawRoutes(project,w,h);
  // Reserve actual occupied UI rectangles, not hardcoded desktop coordinates.
