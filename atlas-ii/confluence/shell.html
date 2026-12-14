@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Imperial Atlas II · Confluence</title><style>/*STYLE*/</style></head>
+<body><main>
+<header><div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="23"/><circle cx="32" cy="32" r="19"/><path d="M4 32H60M32 4V60M14 14L50 50M14 50L50 14"/><path fill="#ebcc8a" d="M32 1L39 34L32 31L25 34Z"/><path fill="#762f46" d="M32 63L39 34L32 31L25 34Z"/></svg><div><small>Reverse Folklore</small><h1>Imperial Atlas II</h1></div></div>
+<nav id="states" aria-label="Realm index"></nav>
+<button class="travel" id="travel"><svg viewBox="0 0 24 24"><path d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM15 5v3m0 2v4m0 2v3"/></svg>Journeys</button></header>
+<section class="stage"><div id="orbit-stars" aria-hidden="true"></div><canvas id="map" tabindex="0" aria-label="Globe. Drag to turn, pinch or scroll to zoom. Arrow keys rotate."></canvas>
+<svg id="routes" aria-hidden="true"></svg><div id="markers"></div>
+<div class="zoom" id="zoomControls"><button id="out" aria-label="Zoom out">−</button><button id="reset" title="Return to the globe" aria-label="Reset view">◎</button><button id="in" aria-label="Zoom in">+</button></div>
+<section id="dossier" hidden aria-label="Location details"><div class="cap"><div><small id="kind"></small><h2 id="name"></h2></div><button id="close" aria-label="Close details">×</button></div><div id="info"></div><div id="actions"></div></section>
+<p id="renderStatus" hidden role="status"></p></section>
+<footer><output id="scale">1.0×</output><span id="revision">Cartographic survey　·　Confluence</span><label>View <select id="lens"><option value="auto">Auto</option><option value="local">Local</option><option value="horizon">Horizon</option></select></label></footer>
+</main>
+<dialog id="office" aria-labelledby="officeTitle">
+<div class="cap"><div><small>Continental timetable　·　Preview</small><h2 id="officeTitle">Imperial Travel Office</h2></div><button id="dismiss" aria-label="Close travel office">×</button></div>
+<div class="inside"><div class="pair"><label>From<select id="origin"></select></label><button id="swap" aria-label="Reverse journey">⇄</button><label>To<select id="destination"></select></label></div>
+<div id="priority" class="tabs"><button data-key="minutes">Fastest</button><button data-key="fare">Cheapest</button><button data-key="legs">Fewest legs</button></div>
+<fieldset id="modes"><legend>Include</legend></fieldset>
+<div id="result" aria-live="polite"></div></div>
+<div class="note">Estimates only · No booking or payment. Times exclude waits. Map links use the original realm survey.</div></dialog>
+<script>/*BUNDLE*/</script></body></html>
