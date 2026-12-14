@@ -40,6 +40,7 @@ export function createRegionalStream(gl,{base=null,mobile=false,highPrecision=tr
  function write(key,slot){
   const rgba=slot===null?[0,0,0,0]:[slot%side,Math.floor(slot/side),0,255];
   bind(3,index);gl.texSubImage2D(gl.TEXTURE_2D,0,key%32,Math.floor(key/32),1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(rgba));gl.activeTexture(gl.TEXTURE0);
+  if(gl.getError()!==gl.NO_ERROR){disabled=true;throw Error("Regional lookup upload");}
  }
  function schedule(delay=180){
   clearTimeout(timer);if(disabled||disposed||!view||busy||document.hidden)return;
@@ -85,7 +86,7 @@ export function createRegionalStream(gl,{base=null,mobile=false,highPrecision=tr
    bind(2,atlas);gl.texSubImage2D(gl.TEXTURE_2D,0,(slot%side)*258,Math.floor(slot/side)*258,gl.RGBA,gl.UNSIGNED_BYTE,im);gl.activeTexture(gl.TEXTURE0);
    if(gl.getError()!==gl.NO_ERROR)throw Error("Regional texture upload");
    write(a.key,slot);residents.set(a.key,{slot,used:++stamp});notify();
-  }catch(e){if(!disposed&&startEpoch===epoch){failed.add(a.key);console.warn("Atlas regional overview fallback:",e.message);}}
+  }catch(e){if(!disposed&&startEpoch===epoch){failed.add(a.key);console.warn("Atlas regional overview fallback:",e.message);if(disabled)notify();}}
   finally{busy=false;if(!disposed&&!disabled&&view)schedule(startEpoch===epoch?65:180);}
  }
  const visibility=()=>{if(!document.hidden)schedule();};document.addEventListener("visibilitychange",visibility);
