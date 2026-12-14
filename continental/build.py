@@ -82,56 +82,36 @@ for coord,expected in [('cell',4),('c',2)]:
  assert s.count(expr)==expected
  s=s.replace(expr,expr.replace('2048.','1806.'))
 patch('ready.length>=6','ready.length+inflight.size>=(mobileDevice?3:6)')
-# Build pins synchronously, independent of tile uploads. Retain identity across a camera sweep.
-patch('mobileDevice?(atlasQuiet()&&officeNodes.length<entries.length&&atlasClaimHeavy()?2:0):40','40')
 patch('mobileDevice?(atlasQuiet()&&civNodes.length<shown.length&&atlasClaimHeavy()?2:0):32','32')
 patch('.rf2-mobile,#iae-open,#atlas-travel-chip','.rf2-mobile,#iae-open,#atlas-travel-chip,#ct-dock')
-patch("function officeDraw(){", """const ctSlots=new Map();
-function ctTerminal(x,f,reserved,d){
- const origin=officeAnchor(x,f);if(!origin)return null;
- const [ax,ay]=origin;
- if(ax<0||ay<0||ax>f.cw||ay>f.ch)return null;
- const old=ctSlots.get(x.id);
- const choices=[[0,-26],[0,26],[-49,-24],[49,-24],[-49,24],[49,24],[0,-77],[0,77],[-78,0],[78,0],[-55,-77],[55,-77],[-55,77],[55,77],[-99,-53],[99,-53],[-99,53],[99,53],[0,128],[0,-128]];
- if(old)choices.unshift(old);
- for(const off of choices){
-  const p=[ax+off[0],ay+off[1]],bounds=RF29_box(...p,d);
-  if(!RF29_fit(bounds,f,reserved))continue;
-  ctSlots.set(x.id,off);return {x,p,bounds,cluster:true,off};
- }
- return null;
-}
-function officeDraw(){""")
-start=s.index('for(const x of [...officeTerminals()].sort(')
-end=s.index('let officeCreateBudget=',start)
-s=s[:start]+"""const order=x=>x.kind==='port'?0:x.kind==='portal'?1:x.parent?2:3;
-for(const x of [...officeTerminals()].sort((a,b)=>order(a)-order(b)||a.id-b.id)){
- if(!x.parent&&x.kind==='station'&&x.id>=117&&zoom<3.2)continue;
- const entry=ctTerminal(x,f,reserved,markerSize);
- if(!entry)continue;
- reserved.push(entry.bounds);entries.push(entry);
- if(entries.length>=40)break;
-}}"""+s[end:]
-patch("b.classList.toggle('urban-satellite',a.cluster);","""b.classList.toggle('urban-satellite',a.cluster);
-const [dx,dy]=a.off,link=dx+','+dy;
-if(b.dataset.link!==link){b.dataset.link=link;b.style.setProperty('--stem',(Math.hypot(dx,dy)-20)+'px');b.style.setProperty('--bearing',Math.atan2(dx,-dy)+'rad');}
-""")
-patch('w=Math.min(248,f.cw-24)','w=Math.min(288,f.cw-24)')
-patch('height=Math.min(340,Math.max(72','height=Math.min(396,Math.max(72')
 patch("solarState=solarAt(Date.now());","solarState=solarAt(Date.now()+(window.ctSunOffset||0));")
-
-# Animate offset corrections only. Camera projection must stay synchronous.
-patch("const [dx,dy]=a.off,link=dx+','+dy;", """const [dx,dy]=a.off,link=dx+','+dy;
-const before=b._pin;
-if(before&&before.id===a.x.id&&before.link!==link&&performance.now()-before.time<300&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
- b._move?.cancel();
- b._move=b.animate([{translate:(before.dx-dx)+'px '+(before.dy-dy)+'px'},{translate:'0px 0px'}],{duration:180,easing:'cubic-bezier(.23,.8,.3,1)'});
-}
-b._pin={id:a.x.id,link,dx,dy,time:performance.now()};""")
-patch("if(!RF29_fit(bounds,f,reserved))continue;\n  ctSlots.set", """if(off===old){
-   if(bounds.l<1||bounds.t<1||bounds.r>f.cw-1||bounds.b>f.ch-1||reserved.some(a=>RF28_overlap(a,bounds,1)))continue;
-  }else if(!RF29_fit(bounds,f,reserved))continue;
-  ctSlots.set""")
+patch('</head><body><main id="iae-lab">','<style>'+(here/'dispatch.css').read_text()+'</style></head><body><main id="iae-lab">')
+def span(a,b,replacement):
+ global s
+ i=s.rindex(a);j=s.index(b,i)
+ s=s[:i]+replacement+'\n'+s[j:]
+span('function officeClose(){','function steadyInspect()', '')
+span('function officeOpen(site,kind){','function officePopulate()', '')
+span('function officeDraw(){','function officeAdminRefresh()', (here/'dispatch.js').read_text())
+span('function RF23_nodePositions(f,focus){','function RF23_drawNode(', '')
+span("row.append(destNode('strong','',p.name),destNode('small','',Math.round(p.distanceKm)",'if(p.id===old)',"""row.append(destNode('strong','',p.name),destNode('small','',Math.round(p.distanceKm).toLocaleString()+' km   ·   '+trDuration(p.hours)),destNode('span','dispatch-fare',p.fare?Number(p.fare).toLocaleString()+' S':'Free'));
+ if(p.live&&!p.enabled)row.append(destNode('small','','Unavailable'));""")
+patch("const layer=$('civ-markers'),visible=","dispatchIndex();const layer=$('civ-markers'),visible=")
+patch('if(x.parent||x.lat===null||officeTerminal(x))continue;',"""if(x.parent||x.lat===null||officeTerminal(x)||($('civ-roads').checked&&dispatch.places.has(x.id)))continue;""")
+patch('nodes:RF23_nodePositions(f,focus)','nodes:dispatchPoints(f,focus)')
+patch(" RF22_draw(civFrame,hidden);"," $('transport-markers').hidden=hidden;RF22_draw(civFrame,hidden);")
+patch("if(t-RF25_lastPaint>=40)","if(t-RF25_lastPaint>=(mobileDevice?68:40)&&!atlasInput())")
+patch('const seconds=t/1000;', 'dispatch.counts.paints++;const seconds=t/1000;')
+patch("const rails=paths.railway.concat(paths.selectedRail),detail=zoom>=2.5;","const rails=paths.railway.concat(paths.selectedRail),detail=zoom>=2.5,metal=dispatchMetal(c,w,h);")
+patch("stroke(rails,'#c9a46a',2.65)","stroke(rails,metal,2.65)")
+patch("stroke(rails,'#d5b77b',1.10)","stroke(rails,metal,1.28)")
+patch("if(detail){sleepers(rails);","if(detail){if(!mobileDevice||!atlasInput())sleepers(rails);")
+patch("size*(row.minor&&!row.selected?.55:1)", "size*(row.selected?1.9:zoom<1.7?1:row.minor?1.35:1.65)")
+patch("political.revision,JSON.stringify(focus),zoom].join","political.revision,JSON.stringify(focus),zoom,$('terminator').checked,fxLight[0].toFixed(2),fxLight[1].toFixed(2),mobileDevice&&atlasInput()].join")
+patch("function RF2_markerFrame(){","""window.dispatchState=()=>({counts:{...dispatch.counts},points:RF25_scene?.nodes.map(n=>({id:n.x.id,x:n.p[0],y:n.p[1],members:n.members.map(m=>m.x.id)})),pending:dispatch.pending,open:officeShown,kind:officeKind});
+function RF2_markerFrame(){""")
+patch("cv.addEventListener('pointerdown',e=>{if(e.pointerType", "cv.addEventListener('pointerdown',e=>{if(officeSite)officeClose();if(e.pointerType")
+patch("function adjust(mult,cx,cy,withMomentum=false){","function adjust(mult,cx,cy,withMomentum=false){if(officeSite)officeClose();")
 
 for i in (1,2,3):
  name='iae-assets-%d.js'%i
