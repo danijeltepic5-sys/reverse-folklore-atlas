@@ -95,12 +95,24 @@ function openLocation(id){
  currentDestination=root.id;selected="location:"+root.id;
  const d=$("dossier"),body=$("info"),actions=$("actions");$("name").textContent=record.name;body.replaceChildren();actions.replaceChildren();
  if(path.length>1){const nav=document.createElement("div");nav.className="atlas-breadcrumbs";nav.setAttribute("aria-label","Location hierarchy");for(const p of path.slice(0,-1))action(nav,p.name+" ›",()=>openLocation(p.id));body.append(nav);}
- paragraph(body,record.description||record.kind);
+ if(children.length&&record.description){
+  const story=document.createElement('details');story.className='story';
+  item(story,'summary','About '+record.name);
+  paragraph(story,record.description);body.append(story);
+  story.open=window.innerWidth>760;
+ }else if(record.description)paragraph(body,record.description);
  link(actions,"Open location",record.url);
  if(record.id===root.id){const m=markers.find(x=>x.recordId===root.id&&x.type==="location");link(actions,"Open city map",m?.mapUrl);}
- if(children.length){paragraph(body,"Explore this location","atlas-section-label");const childList=document.createElement("div");childList.className="atlas-child-list";for(const child of children)action(childList,child.name,()=>openLocation(child.id));body.append(childList);}
+ if(children.length){paragraph(body,"Explore this location","atlas-section-label");const childList=document.createElement("div");childList.className="atlas-child-list";for(const child of children){
+   const b=action(childList,child.name,()=>openLocation(child.id));
+   if(['station','port'].includes(child.kind))b.dataset.service=child.kind;
+  }body.append(childList);}
  if(routes.length){paragraph(body,"Transport connections","atlas-section-label");for(const route of routes){paragraph(body,route.name+" · "+route.status,"atlas-route-note");if(route.other)action(actions,"View "+route.other.name,()=>{const m=markers.find(x=>x.type==="location"&&x.recordId===route.other.id);if(m)selectMarker(m,true);else openLocation(route.other.id);});}}
- addJourney(actions,record,root);d.hidden=false;request();
+ addJourney(actions,record,root);
+ const secondary=document.createElement('div');secondary.className='more-links';
+ for(const el of [...actions.children])if(!el.classList.contains('plan')&&el.textContent!=='Open location')secondary.append(el);
+ if(secondary.childElementCount)body.append(secondary);
+ d.hidden=false;request();
 }
 function selectMarker(m,shouldFocus){
  selected=m.id;
@@ -110,6 +122,9 @@ function selectMarker(m,shouldFocus){
   link(actions,"Open state map",m.mapUrl);
   const seats=markers.filter(x=>x.type==="location"&&([2,21,22][rec.id-1]===x.recordId||[...canon.provinces.values()].some(p=>p.country===rec.id&&p.seat===x.name)));
   if(seats.length){paragraph(body,"Principal settlements","atlas-section-label");const childList=document.createElement("div");childList.className="atlas-child-list";for(const x of seats)action(childList,x.name,()=>selectMarker(x,true));body.append(childList);}
+  if(window.innerHeight<=680&&window.innerWidth<=760){
+   const links=item(body,'div','','more-links');links.append(...actions.children);
+  }
   dossierHeading("Sovereign realm");d.hidden=false;
  }else openLocation(m.recordId);
  if(shouldFocus)focusMarker(m);request();
