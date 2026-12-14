@@ -61,6 +61,13 @@ patch('mobileDevice?250:100','mobileDevice?67:42')
 patch('const RF2_actual=()=>rfTravel?.current?.id||null;', 'const RF2_actual=()=>rfTravel?.current?.id||window.ctPosition?.()||null;')
 patch('function RF23_view(){',"""function RF23_view(){
  if(window.ctFocus&&!officeSite&&$('rf2-ticket')?.hidden)return window.ctFocus;""")
+# Let the water layer load its normal maps without enabling the heavier land detail on phones.
+patch("fade>.001||!mobileDevice&&$('ocean').checked&&zoom>1.5","fade>.001||$('ocean').checked&&zoom>1.5&&(!mobileDevice||$('waterIdle').checked)")
+patch("materialReady&&(!mobileDevice||$('regionalDetail').checked)&&!","materialReady&&(!mobileDevice||$('waterIdle').checked||$('regionalDetail').checked)&&!")
+patch("if(isAuto){p.cloudOpacity='0.7';p.waterIdle=false;}","if(isAuto){p.cloudOpacity='0.7';p.waterIdle=$('waterIdle').checked;}")
+patch("function steadyInspect(){clearNavigation();targetZoom=zoom;zoomVelocity=0;$('spin').checked=true;pauseSpin();}","function steadyInspect(){clearNavigation();targetZoom=zoom;zoomVelocity=0;pauseSpin();}")
+patch("targetZoom=8;$('spin').checked=true;$('civ-show')","targetZoom=8;$('civ-show')")
+patch("targetZoom=8;$('spin').checked=true;atlasHide();","targetZoom=8;atlasHide();")
 for i in (1,2,3):
  name='iae-assets-%d.js'%i
  data=(base/name).read_text()
