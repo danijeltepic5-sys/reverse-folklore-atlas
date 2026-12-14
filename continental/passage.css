@@ -22,3 +22,17 @@
 #iae-lab #view #transport-popup #office-title{margin-right:36px}
 #iae-lab #view #transport-popup #office-routes{max-height:18vh}
 #iae-lab #view #passage-from,#iae-lab #view #passage-to{white-space:normal;line-height:1.2;max-width:48%}
+#iae-lab #view #transport-markers .office-marker.urban-satellite::after{content:"";position:absolute;display:block!important;width:1.5px;height:var(--stem);top:50%;left:50%;transform-origin:top;transform:rotate(var(--bearing)) translateY(20px);border:0;background:currentColor;opacity:.8;pointer-events:none}
+#iae-lab #transport-markers .office-marker[data-kind=port]{background:radial-gradient(at 35% 18%,#427b95,#113252 80%);border-color:#abe4fc;color:#f2faff;box-shadow:0 0 0 2px #103045b0,0 3px 8px #0008}
+#iae-lab #transport-markers .office-marker,#iae-lab #civ-markers .civ-pin{transition:opacity .16s;will-change:transform}
+#iae-lab #view #transport-popup:is([data-kind=station],[data-kind=port]) #office-body{background:linear-gradient(#0000,#0001),var(--panel-image) center/cover}
+#iae-lab #view #transport-popup #office-title{font:600 17px/1.12 Georgia,serif}
+#iae-lab #view #transport-popup #office-kicker{font:bold 10px system-ui;letter-spacing:1.5px}
+#iae-lab #view #transport-popup #office-status{font:12px/1.25 system-ui;margin:3px 0}
+#iae-lab #view #transport-popup #office-routes{grid-auto-rows:max-content;padding:4px;scrollbar-width:thin;touch-action:pan-y}
+#iae-lab #view #transport-popup .office-route{font:600 14px Georgia;min-height:48px;text-shadow:0 1px 2px #000}
+#iae-lab #view #transport-popup .office-route small{font:11px/1.3 system-ui}
+#iae-lab #view #transport-popup .office-route[aria-pressed=true]{animation:none;outline-color:var(--frame-shine);box-shadow:inset 0 0 12px #0008;filter:none}
+#iae-lab #view #transport-popup:is([data-kind=station],[data-kind=port]) .ct-board{background:linear-gradient(var(--tile-mid),var(--tile-deep));border:1px solid var(--frame-shine);color:white}
+#iae-lab #view #transport-popup #office-post{font:12px Georgia;box-sizing:border-box}
+@media(prefers-reduced-motion:reduce){#iae-lab #transport-markers .office-marker,#iae-lab #civ-markers .civ-pin{transition:none}}
