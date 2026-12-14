@@ -107,11 +107,20 @@ patch("stroke(rails,'#c9a46a',2.65)","stroke(rails,metal,2.65)")
 patch("stroke(rails,'#d5b77b',1.10)","stroke(rails,metal,1.28)")
 patch("if(detail){sleepers(rails);","if(detail){if(!mobileDevice||!atlasInput())sleepers(rails);")
 patch("size*(row.minor&&!row.selected?.55:1)", "size*(row.selected?1.9:zoom<1.7?1:row.minor?1.35:1.65)")
-patch("political.revision,JSON.stringify(focus),zoom].join","political.revision,JSON.stringify(focus),zoom,$('terminator').checked,fxLight[0].toFixed(2),fxLight[1].toFixed(2),mobileDevice&&atlasInput()].join")
+patch("political.revision,JSON.stringify(focus),zoom].join","political.revision,JSON.stringify(focus),zoom,officeKind,$('terminator').checked,fxLight[0].toFixed(2),fxLight[1].toFixed(2),mobileDevice&&atlasInput()].join")
 patch("function RF2_markerFrame(){","""window.dispatchState=()=>({counts:{...dispatch.counts},points:RF25_scene?.nodes.map(n=>({id:n.x.id,x:n.p[0],y:n.p[1],members:n.members.map(m=>m.x.id)})),pending:dispatch.pending,open:officeShown,kind:officeKind});
 function RF2_markerFrame(){""")
 patch("cv.addEventListener('pointerdown',e=>{if(e.pointerType", "cv.addEventListener('pointerdown',e=>{if(officeSite)officeClose();if(e.pointerType")
 patch("function adjust(mult,cx,cy,withMomentum=false){","function adjust(mult,cx,cy,withMomentum=false){if(officeSite)officeClose();")
+
+span('function RF25_project(r,f,direction){','function RF25_lengths(part)', '')
+patch("RF2_liveSelected=q;RF2_notice='';","if(dispatchService(RF2_from,q.to.id,q.mode))return;RF2_liveSelected=q;RF2_notice='';")
+patch("()=>RF2_focus(e.to),'ct-leg'","()=>{if(!dispatchService(e.from,e.to,e.mode))RF2_focus(e.to)},'ct-leg'")
+patch("Select a leg to locate its arrival.","Select a leg for its terminal or overland destination.")
+patch("Math.hypot(...civSurface(...q,strength))+.0015","Math.hypot(...civSurface(...q,strength))+(i===0||i===geo.length-1?0:.0015)")
+patch('const radius=a.radius||1,desired=spherePoint(x*w/(r*radius),y*h/(r*radius),[cameraLens[0]*radius,cameraLens[1]/radius,cameraLens[2]/radius]);',"""const radius=a.radius||1,lensAtTarget=[cameraLens[0]*radius,cameraLens[1]/radius,cameraLens[2]/radius];
+let desired=spherePoint(x*w/(r*radius),y*h/(r*radius),lensAtTarget);
+if(!desired&&a.terminal){for(let k=.9;k>=0&&!desired;k-=.1)desired=spherePoint(k*x*w/(r*radius),k*y*h/(r*radius),lensAtTarget);}""")
 
 for i in (1,2,3):
  name='iae-assets-%d.js'%i
