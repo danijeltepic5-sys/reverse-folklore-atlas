@@ -53,7 +53,21 @@ with sync_playwright() as p:
    save('ship')
    res['route']=page.evaluate('window.__atlasReadState().routeFocus')
    assert res['route']['mode']=='ship' and res['route']['to'] is not None
-   click('#office-close')
+   click('#ct-office-begin')
+   page.wait_for_function("()=>+document.querySelector('#passage-track').getAttribute('aria-valuenow')>0")
+   save('departure')
+   click('#ct-world')
+   save('observatory')
+   res['travel']=page.evaluate("""()=>({stats:document.querySelector('#ct-stats').textContent,local:document.querySelector('#ct-report').textContent,pin:!!document.querySelector('.living-pin:not([hidden])'),progress:document.querySelector('#passage-percent').textContent})""")
+   assert '°C' in res['travel']['local']
+   assert page.locator('#passage-progress').is_visible()
+   click('#ct-world')
+   page.evaluate("()=>{let base=Date.now();Date.now=()=>base+75000}")
+   page.wait_for_function("()=>document.querySelector('#passage-progress').hidden")
+   save('arrival',4000)
+   assert page.evaluate('ctPosition()')==res['route']['to']
+   click('#ct-locate')
+   page.wait_for_timeout(2000)
    click('.civ-pin:visible')
    save('registers',2400)
    assert page.locator('#destination-card').is_visible()
