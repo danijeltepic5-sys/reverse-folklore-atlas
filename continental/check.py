@@ -77,6 +77,8 @@ with sync_playwright() as p:
    assert page.locator('#office-routes .office-route').count()==4
    page.wait_for_function('()=>Math.abs(__atlasReadState().zoom-__atlasReadState().targetZoom)<.0001',timeout=90000)
    save('quote',800)
+   assert 'Travel' in page.locator('#ct-office-begin').inner_text()
+   assert '45s' not in page.locator('#ct-office-begin').inner_text()
    assert page.locator('#ct-office-begin').is_enabled()
    assert page.locator('#office-routes .office-route[aria-pressed=true]').count()==1
    click('#dispatch-find')
@@ -208,7 +210,8 @@ with sync_playwright() as p:
     page.select_option('select[aria-label="Transport class"]','portal')
     click('.rf2-route-row:visible')
     settled('portal')
-    assert '6,000' in page.locator('.office-route').first.inner_text()
+    assert '6000' in page.locator('.office-route').first.inner_text().replace(',','')
+    assert 'instantly' in page.locator('#ct-office-begin').inner_text()
     last=page.evaluate('__atlasReadState().routeFocus.to')
     click('#ct-office-begin')
     assert page.evaluate('ctPosition()')==last

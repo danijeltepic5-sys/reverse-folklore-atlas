@@ -182,7 +182,7 @@ patch("window.ctFocus?'Preview · '+Math.max(0,Math.ceil(((j.finish||j.eta)-Date
 patch("for(const row of nodes)if(row.shown)RF23_drawNode(c,row.p,row.shown,row.capital,row.selected,size*(row.selected?1.9:zoom<1.7?.74:row.minor?1.35:1.65));","""const near=smooth(clamp((zoom-1)/1.15,0,1));
  for(const row of nodes)if(row.shown){
   c.globalAlpha=row.opacity;
-  const px=(row.selected?1.95:row.minor?1.44:1.68);
+  const px=(row.selected?1.95:row.minor?1.44:1.68)+.62*smooth(clamp((zoom-2.15)/2.35,0,1));
   RF23_drawNode(c,row.p,row.shown,row.capital,row.selected,.53+(px-.53)*near);
  }
  c.globalAlpha=1;""")
@@ -212,6 +212,10 @@ patch("magneticTarget?24:60","magneticTarget?50:100")
 patch("magneticLift=Math.min(.014,9*dpr/Math.max(1,r));","magneticLift=Math.min(.014,9*dpr/Math.max(1,r))*Math.min(1,Math.max(.04,1-cameraLens[0]));")
 patch("window.dispatchState=()=>({","window.dispatchState=()=>({hover:{cell:hexHoverId,glow:hoverAlpha(performance.now()),level:magneticLevel,lift:magneticLift*magneticLevel,tail:hexAfterglow.length,program:!!hexHoverProgram},")
 
+patch("RF25_scene={w,h,dpr,size,flows,focus,nodes:", "RF25_scene={w,h,dpr,size,flows,focus,foil:metal,nodes:")
+patch("ink(flows.selectedShip,'#d6ffff',1.4,5.5,24);","""ink(flows.selectedShip,'#d6ffff',1.4,5.5,24);
+ c.save();c.globalCompositeOperation='screen';c.globalAlpha=.42;
+ ink(flows.ship,scene.foil,1.05,6.7,15);ink(flows.selectedPortal,scene.foil,1.15,28,26);c.restore();""")
 for i in (1,2,3):
  name='iae-assets-%d.js'%i
  data=(base/name).read_text()

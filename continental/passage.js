@@ -184,7 +184,7 @@
    const [q,from]=get(),j=q&&quote(q,from);
    $(status).textContent=trip?'Underway · '+trip.to.name:j?passageText(j.weather)+' · '+trDuration(j.hours*j.weather.factor)+' · no charge':'Local preview · no Shillings spent';
    btn.disabled=!j||!!trip;
-   btn.textContent=trip?'Journey underway':!j?'Choose a route':'Preview · '+Math.round(45*j.weather.factor)+'s';
+   btn.textContent=trip?'Journey underway':!j?'Choose a route':j.hours?'Travel · '+trDuration(j.hours*j.weather.factor):'Travel instantly';
    btn.title=j?'Preview from '+j.from.name+' to '+j.to.name:'Choose a route';
    btn.onclick=()=>{if(j)depart(j)};
   };
