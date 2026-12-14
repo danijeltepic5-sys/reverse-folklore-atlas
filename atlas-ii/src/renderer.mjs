@@ -1,4 +1,5 @@
 import {overviewSize,fetchOverview} from "./overview.mjs";
+import {createRegionalStream} from "./regions.mjs";
 import {lensBasis} from "./cinematic.mjs";
 import {buildSurfaceTile,sharedCornerRelief} from "./surface.mjs";
 export const vertexShader=`
@@ -40,6 +41,10 @@ uniform float uDetail;
 uniform sampler2D uSurfaceTile;
 uniform sampler2D uOverview;
 uniform float uOverviewReady;
+uniform sampler2D uRegionAtlas;
+uniform sampler2D uRegionIndex;
+uniform float uRegionMix;
+uniform float uRegionAtlasSize;
 vec3 surfacePigment(vec3 p,vec3 n){
  vec3 w=abs(n);w*=w;w*=w;w/=max(.001,w.x+w.y+w.z);
  return texture2D(uSurfaceTile,p.yz*22.0).rgb*w.x
@@ -70,6 +75,15 @@ void main(){
  if(uOverviewReady>.5){
   vec2 uv=vec2(fract(atan(world.x,world.z)/6.283185307+.5),.5-asin(clamp(world.y,-1.0,1.0))/3.141592654);
   vec3 original=texture2D(uOverview,uv).rgb;
+  if(uRegionMix>.001){
+   vec2 grid=vec2(fract(uv.x),clamp(uv.y,0.0,.999999))*vec2(32.0,16.0);
+   vec4 cell=texture2D(uRegionIndex,(floor(grid)+.5)/vec2(32.0,16.0));
+   if(cell.a>.5){
+    vec2 slot=floor(cell.rg*255.0+.5);
+    vec2 tileUV=(slot*258.0+1.0+fract(grid)*256.0)/uRegionAtlasSize;
+    original=mix(original,texture2D(uRegionAtlas,tileUV).rgb,uRegionMix);
+   }
+  }
   base=mix(original,mix(original,vColor.rgb,.57),vColor.a);
  }
  vec3 col=base*light;
@@ -140,7 +154,7 @@ export function createCanonRenderer(canvas,mesh,palette,canon,{overviewBase=null
  const highPrecision=!!gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT)?.precision,worldPrecision='#define ATLAS_WORLD_PREC '+(highPrecision?'highp':'mediump')+'\n';
  const vs=shader(gl.VERTEX_SHADER,worldPrecision+vertexShader),fs=shader(gl.FRAGMENT_SHADER,(derivatives?'#extension GL_OES_standard_derivatives : enable\n#define ATLAS_DERIVATIVES 1\n':'')+worldPrecision+(highPrecision?fragmentShader.replace('precision mediump float;','precision highp float;'):fragmentShader)),program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.deleteShader(vs);gl.deleteShader(fs);
  const data=makePackedGeometry(mesh,palette,canon),count=data.count,buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data.buffer,gl.STATIC_DRAW);
- const attrs=["aPoint","aColor","aSurface"].map(x=>gl.getAttribLocation(program,x)),uniforms=Object.fromEntries(["uView","uScale","uLens","uRight","uUp","uForward","uDetail","uSurfaceTile","uOverview","uOverviewReady"].map(x=>[x,gl.getUniformLocation(program,x)]));
+ const attrs=["aPoint","aColor","aSurface"].map(x=>gl.getAttribLocation(program,x)),uniforms=Object.fromEntries(["uView","uScale","uLens","uRight","uUp","uForward","uDetail","uSurfaceTile","uOverview","uOverviewReady","uRegionAtlas","uRegionIndex","uRegionMix","uRegionAtlasSize"].map(x=>[x,gl.getUniformLocation(program,x)]));
  gl.useProgram(program);for(const a of attrs)gl.enableVertexAttribArray(a);gl.vertexAttribPointer(attrs[0],3,gl.FLOAT,false,20,0);gl.vertexAttribPointer(attrs[1],4,gl.UNSIGNED_BYTE,true,20,12);gl.vertexAttribPointer(attrs[2],4,gl.UNSIGNED_BYTE,true,20,16);
  const texture=gl.createTexture();
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
@@ -154,6 +168,8 @@ export function createCanonRenderer(canvas,mesh,palette,canon,{overviewBase=null
  let overview=gl.createTexture(),loaded=0,desired=0,loading=false,quietTimer=0,lastDraw=0,notify=()=>{},disposed=false;
  const failed=new Set(),maxTexture=gl.getParameter(gl.MAX_TEXTURE_SIZE),mobile=matchMedia("(pointer:coarse)").matches,memory=Number(navigator.deviceMemory||0);
  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,overview);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,128,128,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.uniform1i(uniforms.uOverview,1);gl.activeTexture(gl.TEXTURE0);
+ const regions=createRegionalStream(gl,{base:overviewBase?new URL("../regions/",overviewBase):null,mobile,highPrecision,maxTexture});
+ gl.uniform1i(uniforms.uRegionAtlas,2);gl.uniform1i(uniforms.uRegionIndex,3);
  function schedule(){
   clearTimeout(quietTimer);
   if(!overviewBase||disposed||loading||desired<=loaded)return;
@@ -182,12 +198,13 @@ export function createCanonRenderer(canvas,mesh,palette,canon,{overviewBase=null
  }
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)schedule();});
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.frontFace(gl.CCW);gl.clearColor(0,0,0,0);
- let lost=false;canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;disposed=true;clearTimeout(quietTimer);canvas.dispatchEvent(new Event("atlasrenderlost"));});canvas.addEventListener("webglcontextrestored",()=>canvas.dispatchEvent(new Event("atlasrenderrestore")));
- return {triangles:count/3,bufferBytes:data.buffer.byteLength,surfaceTextureBytes:87380,overviewDiagnostics:()=>({loaded,desired,loading,failed:[...failed]}),draw(m,l,onReady){
+ let lost=false;canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();lost=true;disposed=true;clearTimeout(quietTimer);regions.dispose();canvas.dispatchEvent(new Event("atlasrenderlost"));});canvas.addEventListener("webglcontextrestored",()=>canvas.dispatchEvent(new Event("atlasrenderrestore")));
+ return {triangles:count/3,bufferBytes:data.buffer.byteLength,surfaceTextureBytes:87380,overviewDiagnostics:()=>({loaded,desired,loading,failed:[...failed]}),regionalDiagnostics:()=>regions.diagnostics(),draw(m,l,onReady){
   if(lost)return;
   lastDraw=performance.now();if(onReady)notify=onReady;
   desired=overviewBase?overviewSize(l.zoom,maxTexture,memory,mobile,highPrecision):0;schedule();
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,overview);gl.activeTexture(gl.TEXTURE0);gl.uniform1f(uniforms.uOverviewReady,loaded?1:0);
+  const region=regions.update(m,l,loaded>0,notify);gl.uniform1f(uniforms.uRegionMix,region.ready?region.mix:0);gl.uniform1f(uniforms.uRegionAtlasSize,region.size);
   const b=lensBasis(l);gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix3fv(uniforms.uView,false,new Float32Array([m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]]));
   gl.uniform2f(uniforms.uScale,2*l.r/l.w,2*l.r/l.h);gl.uniform3f(uniforms.uLens,l.k,l.qx,l.qy);
