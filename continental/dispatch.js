@@ -121,16 +121,17 @@ function dispatchBuild(root,kind){
 }
 function officeOpen(site,kind,origin=null,search=null){
  $('wayfinder')?.remove();dispatch.search=search;
- dispatch.landOrigin=origin;
+ charterClear();dispatch.landOrigin=origin;
  if(!site)return;
  RF26_closeTicket();steadyInspect();destinationClose();atlasHide();
  document.querySelectorAll('.rf2-expanded').forEach(e=>e.classList.remove('rf2-expanded'));
  const d=$('transport-popup');
  officeSite=site;officeKind=kind;officeShown=false;officeKey='';officeSelected='';
- d.hidden=true;d.dataset.kind=kind;$('office-message').textContent='';
+ d.hidden=true;d.dataset.kind=kind;d.dataset.field=String(site.id>=1000000);$('office-message').textContent='';
  const root=RF27_officeDeparture(site,kind),pos=trCoords(root);
  dispatchBuild(root,kind);officePopulate();pauseSpin();
  $('office-post').textContent='Register ↗';
+ if(site.id>=1000000)charterField(site);
  if(kind==='portal')$('office-title').textContent=root.name;
  if(kind==='station')$('office-title').textContent=site.name.replace(/ railway station$/i,'');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches||!$('motion').checked;
@@ -167,6 +168,7 @@ function officeDraw(){
  $('view').classList.add('dispatch-open');$('office-close').focus({preventScroll:true});
 }
 function officeClose(){
+ charterClear();
  $('wayfinder')?.remove();dispatch.search=null;
  if(dispatch.pending)steadyInspect();
  dispatch.pending=false;officeSite=null;officeShown=false;officeKey='';$('transport-popup').hidden=true;

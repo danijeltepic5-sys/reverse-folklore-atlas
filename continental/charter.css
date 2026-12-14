@@ -1,0 +1,49 @@
+#iae-lab{
+ --binding:linear-gradient(118deg,#251216 0%,#783346 9%,#dfa699 14%,#8f3c49 18%,#46121d 32%,#9c5360 41%,#d8bc83 49%,#3b8072 52%,#0b302a 66%,#36776a 80%,#bed5a8 86%,#16463c 90%,#071f1c 100%);
+ --hide:linear-gradient(135deg,#ffffff08,transparent 45%,#0006),var(--leather,#161619);
+ --pressed:inset 0 0 0 1px #0c0c0c,inset 0 0 0 2px #b9955166,inset 0 1px 13px #000b;
+ --stamp:#eed7a2;
+}
+#iae-lab #view #destination-dialog #destination-card,#iae-lab #view #transport-popup[data-kind=land],#iae-lab #view #city-atlas{
+ border:4px solid transparent;border-radius:13px;background:linear-gradient(125deg,#ffffff09,transparent 52%,#0006) padding-box,var(--leather) padding-box,var(--binding) border-box;
+ color:#f2deba;box-shadow:var(--pressed),0 1px 0 1px #b5915a,0 5px 22px #000c;animation:none;
+}
+#iae-lab #view #transport-popup[data-kind=land]{--plate:#132c28;--rivet:#f3dba7;--accent:#e6be82;padding:0;animation:drawer-run 580ms both}
+#iae-lab #view #transport-popup[data-kind=land] #office-body{background:var(--hide);color:#f2deba;box-shadow:var(--pressed)}
+#iae-lab #view #transport-popup[data-kind=land] #dispatch-dial{background:linear-gradient(145deg,#381823,#124238);border:1px solid #b68d54}
+#iae-lab #view #transport-popup[data-kind=land] #office-close,#iae-lab #view #destination-dialog #destination-close,#iae-lab #view #city-close{
+ background:radial-gradient(circle at 35% 0,#924659,#511a28 58%,#290c12);border:1px solid #c99f66;color:#ffe9c5;border-radius:50%;width:32px;height:32px;min-width:32px;min-height:32px;line-height:1;padding:0;box-shadow:inset 0 1px #fff3,0 2px 4px #0009;
+}
+#iae-lab #view #destination-dialog #destination-hero{background:radial-gradient(ellipse at 60% 0,#882f434d,transparent 72%),var(--leather);border-bottom:1px solid #c19961}
+#iae-lab #view #destination-dialog #destination-hero:after{background:linear-gradient(0deg,#080807ed,#0c171650 75%,transparent)}
+#iae-lab #view #destination-dialog #destination-ticker{background:linear-gradient(#0c2420,#15362f,#091917);border-bottom:1px solid #92774b;color:#eed8aa}
+#iae-lab #view #destination-dialog :is(#destination-content,#destination-footer){background:transparent;color:#e5cda6}
+#iae-lab #view #destination-dialog #destination-footer{padding:5px 8px 8px;border-top:1px dashed #ae885272}
+#iae-lab #view #destination-dialog .destination-theme{background:linear-gradient(145deg,#1744388c,transparent 60%,#5d182b99),var(--leather);border:1px solid #a58654;box-shadow:var(--pressed),0 2px 4px #000a}
+#iae-lab #view #destination-dialog :is(.theme-last,#destination-footer button,#destination-footer a,#destination-children button),#iae-lab #view .charter-near,#iae-lab #view #city-atlas #city-places button{
+ background:linear-gradient(180deg,#fff2,transparent 40%,#0004),linear-gradient(115deg,#11382e,#235347 64%,#0c2f28);border:1px solid #b79559;color:#ffebc1;box-shadow:inset 0 1px #ffe9b542,0 2px 3px #0009;border-radius:5px;animation:none
+}
+#iae-lab #view #destination-dialog #destination-footer :is(#destination-map,#destination-new),#iae-lab #view #destination-dialog .theme-last{background:linear-gradient(#783646,#411621)}
+#iae-lab #view #destination-dialog #destination-pointer{background:#183c31;border-color:#c39a5c}
+#iae-lab #view #destination-dialog #destination-card #destination-name{font:600 18px/1.08 Georgia;color:#ffeecc;text-shadow:0 2px 4px #000}
+#iae-lab #view #destination-dialog :is(#destination-kind,#destination-count,#destination-status){color:#d9bf91}
+#iae-lab #view #city-atlas :is(#city-detail,#city-places){background:var(--hide);color:#efd6ae;border-color:#947449}
+#iae-lab #view #transport-popup[data-field=true] :is(#office-status,#office-message,#dispatch-foot,#office-routes,#office-post,#office-begin,#ct-office-begin){display:none!important}
+#iae-lab #view #transport-popup[data-field=true] #dispatch-nav{position:absolute;top:10px;right:51px}
+#iae-lab #view #transport-popup[data-field=true] #dispatch-head{padding-right:105px}
+#iae-lab #view #charter-field{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;gap:6px;padding:0 3px 4px;font:14px Georgia;color:var(--stamp)}
+#iae-lab #view .charter-terrain{font:italic 13px/1.3 Georgia;margin:0;text-align:center}
+#iae-lab .charter-readings{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#iae-lab .charter-readings div{background:#0709087a;display:grid;gap:3px;padding:8px;box-shadow:inset 0 1px 3px #000,0 1px #fff2;border-radius:4px}
+#iae-lab .charter-readings small{color:#d3b681;text-transform:uppercase;letter-spacing:1px;font:10px system-ui}
+#iae-lab .charter-readings strong{font:16px Georgia;color:#f7e9d4}
+#iae-lab #view .charter-near{padding:8px 6px;line-height:1.2;font:14px Georgia;min-height:38px}
+#iae-lab #ct-entry{margin:8px 0;padding:7px;border-block:1px solid #b2935d87}
+#iae-lab #view #ct-entry button{width:100%;margin-top:4px;color:#f6d9a6}
+@media(orientation:portrait) and (max-width:1023px),(max-height:580px){
+ #iae-lab #view .charter-readings div{display:flex;justify-content:space-between;align-items:center;padding:5px 6px}
+ #iae-lab #view .charter-readings strong{font-size:13px}
+ #iae-lab #view .charter-terrain{font-size:12px}
+ #iae-lab #view #charter-field{gap:4px}
+}
+@media(prefers-reduced-motion:reduce){#iae-lab #view #transport-popup[data-kind=land]{animation:none}}

@@ -14,7 +14,21 @@
   $('ct-panel').querySelector('strong').after(nav);
   nav.addEventListener('click',()=>panel(false));
  }
- const origin=political.locations.find(x=>x.source==='f8'&&!x.parent)||civLocation(1);
+ const requested=new URLSearchParams(location.hash.slice(1)).get('kingdom')||new URLSearchParams(location.search).get('kingdom');
+ const origin=charterOrigin(requested)||civLocation(1);
+ const entry=document.createElement('div');entry.id='ct-entry';
+ entry.innerHTML='<label>Starting realm<select aria-label="Starting realm"></select></label><button type="button">Start new preview</button>';
+ const realmChoice=entry.querySelector('select'),restart=entry.querySelector('button');
+ for(const realm of charterRealms)realmChoice.add(new Option(realm.label+' · '+civLocation(realm.site).name,realm.key,false,realm.site===origin.id));
+ $('ct-report').after(entry);
+ restart.onclick=()=>{
+  if(trip)return;
+  const site=charterOrigin(realmChoice.value);if(!site)return;
+  current=trSite(site);follow=false;
+  try{history.replaceState(null,'','#kingdom='+realmChoice.value)}catch{}
+  panel(false);RF26_closeTicket();officeClose();destinationClose();refresh();civFocus(site.id);
+ };
+
  let current=trSite(origin),trip=null,follow=false,auto=true,grid='auto';
  travelActor={account:900000001,character:'You'};
  travelLedger=RFTravelCore.empty(SURVEY_DATA.revision);
@@ -140,6 +154,7 @@
  function locate(){panel(false);RF26_closeTicket();officeClose();destinationClose();trLocate();follow=!!trip}
  $('ct-locate').onclick=locate;
  function refresh(){
+  restart.disabled=!!trip;realmChoice.disabled=!!trip;
   invalidate();trRender();request();
   $('ct-locate').textContent=trip?'◈ Follow '+trip.stages.at(-1).to.name:'◈ '+current.name;
   $('ct-locate').setAttribute('aria-label',trip?'Follow journey':'Locate preview traveller in '+current.name);
@@ -196,7 +211,7 @@
  const validate=officeValidate,render=RF2_renderRoutes;
  officeValidate=function(){validate();office();ticketLedger(officeSelected!==''?officePlans[Number(officeSelected)]:null)};
  RF2_renderRoutes=function(){render();tickets()};
- refresh();report();
+ refresh();report();if(requested&&charterOrigin(requested))requestAnimationFrame(()=>civFocus(origin.id));
  setInterval(()=>{
   if(trip){
    trStateTick=-1;

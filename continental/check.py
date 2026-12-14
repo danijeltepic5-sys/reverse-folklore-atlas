@@ -216,6 +216,32 @@ with sync_playwright() as p:
     click('#ct-office-begin')
     assert page.evaluate('ctPosition()')==last
     assert page.locator('#passage-progress').is_hidden()
+   for country,site in [('nortfall',21),('karanthia',22),('lumenaria',1)]:
+    click('#ct-world')
+    page.select_option('#ct-entry select',country)
+    if country=='nortfall':save('origins',350)
+    click('#ct-entry button')
+    page.wait_for_function('id=>ctPosition()===id&&Math.abs(__atlasReadState().zoom-8)<.0001',arg=site,timeout=70000)
+   point=page.evaluate('''()=>{
+    const c=document.querySelector('#cv'),v=c.getBoundingClientRect(),d=IAETravelDiagnostics();
+    for(let j=0;j<=8;j++)for(let i=0;i<=10;i++){
+     const x=v.x+v.width*(.23+.052*i),y=v.y+v.height*(.39+.053*j);
+     if(document.elementFromPoint(x,y)===c&&d.destination(d.cellAt(x,y))>=1000000)return [x,y];
+    }
+   }''')
+   assert point
+   if not m:
+    page.mouse.move(*point)
+    page.wait_for_timeout(600)
+    res['closeHover']=page.evaluate('dispatchState().hover')
+    assert res['closeHover']['level']==0 and res['closeHover']['lift']==0
+    page.mouse.click(*point)
+   else:page.touchscreen.tap(*point)
+   settled('land')
+   save('hex')
+   assert page.locator('#charter-field').is_visible()
+   assert page.locator('.charter-readings strong').count()==4
+   click('#office-close')
    assert not res['errors'],res['errors']
   except Exception:
    res['failure']=traceback.format_exc()[-850:]
