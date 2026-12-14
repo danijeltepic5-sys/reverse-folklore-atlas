@@ -71,14 +71,31 @@ with sync_playwright() as p:
    if m:click('.rf2-mobile button:text-is("Realms")')
    click('#rf2-realms .rf2-realm')
    page.wait_for_function('()=>window.__atlasReadState().zoom>7.92',timeout=90000)
-   page.wait_for_function('()=>document.querySelector(".office-marker[data-kind=port]:not([hidden])")',timeout=60000)
-   save('londra',5500)
+   save('londra',3200)
    res['near']=page.evaluate('ctReadout()')
    assert res['near']['height']=='0.04'
-   click('.office-marker[data-kind=station]:visible')
+   def settled(kind):
+    page.wait_for_function("kind=>dispatchState().open&&dispatchState().kind===kind",arg=kind,timeout=80000)
+    page.wait_for_timeout(800)
+   res['geometry']=page.evaluate("""()=>{const s=dispatchState(),v=document.querySelector('#view').getBoundingClientRect(),c=document.querySelector('#cv').getBoundingClientRect();
+   const distances=s.points.map(p=>{let r=document.querySelector('.dispatch-point[data-id="'+p.id+'"]').getBoundingClientRect();return Math.hypot(r.left+r.width/2-c.left-p.x,r.top+r.height/2-c.top-p.y)});
+   return {count:s.points.length,error:Math.max(...distances),counts:s.counts,links:document.querySelectorAll('.office-marker').length}}""")
+   assert res['geometry']['error']<2 and not res['geometry']['links']
+   click('.dispatch-point[data-id="2"]')
+   settled('portal')
+   click('#office-routes .office-route:visible')
+   save('gate')
+   click('#dispatch-nav button:text-is("Rail")')
+   settled('station')
    save('station')
-   click('#office-close')
-   click('.office-marker[data-kind=port]:visible')
+   click('#dispatch-nav button:text-is("Registers")')
+   save('registers',1500)
+   assert page.locator('#destination-card').is_visible()
+   click('#destination-close')
+   click('.dispatch-point[data-id="2"]')
+   settled('portal')
+   click('#dispatch-nav button:text-is("Docks")')
+   settled('port')
    save('port')
    click('#office-routes .office-route:visible')
    save('ship')
@@ -101,12 +118,17 @@ with sync_playwright() as p:
    assert page.evaluate('ctPosition()')==res['route']['to']
    click('#ct-locate')
    page.wait_for_timeout(2000)
-   click('.civ-pin:visible')
-   save('registers',2400)
-   assert page.locator('#destination-card').is_visible()
+   res['beforePan']=page.evaluate("dispatchState().counts")
+   page.mouse.move(w*.5,h*.48)
+   page.mouse.down()
+   page.mouse.move(w*.63,h*.49,steps=10)
+   page.mouse.up()
+   page.wait_for_timeout(500)
+   res['afterPan']=page.evaluate("dispatchState().counts")
    assert not res['errors'],res['errors']
   except Exception:
    res['failure']=traceback.format_exc()[-850:]
+   print(res,flush=True)
    page.screenshot(path=out/(name+'-problem.png'))
   finally:
    (out/'status.json').write_text(json.dumps(report))
