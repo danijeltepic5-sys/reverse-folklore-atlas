@@ -36,7 +36,7 @@ function dispatchPoints(f,focus){
   }
   if(near){near.members.push(row);owners.set(x.id,near.x.id);continue}
   const selected=focus.from===x.id||focus.to===x.id;
-  const shown=active===x.id?({station:'railway',port:'ship',portal:'portal'}[officeKind]||row.mode):row.mode;
+  const shown=active===x.id?({station:'railway',port:'ship',portal:'portal'}[officeKind]||row.mode):row.mode==='portal'&&!RF2_FLAGS.portal?'railway':row.mode;
   hits.push({x,p,shown,selected,capital:row.rank===0,minor:row.rank===3,members:[row]});
  }
  dispatch.owners=owners;
@@ -62,6 +62,10 @@ function dispatchPoints(f,focus){
   }
   const pos='translate3d('+hit.p[0].toFixed(2)+'px,'+hit.p[1].toFixed(2)+'px,0) translate(-50%,-50%)';
   if(b.style.transform!==pos)b.style.transform=pos;
+  const named=['capital','former-capital','city'].includes(hit.x.kind);
+  if(named&&zoom>3.4&&!officeSite&&hit.p[0]>43&&hit.p[0]<f.cw-43&&hit.p[1]<f.ch-50&&!hits.some(n=>n!==hit&&Math.abs(n.p[0]-hit.p[0])<48&&Math.abs(n.p[1]-hit.p[1]-26)<18)){
+   if(!b.dataset.town)b.dataset.town=hit.x.name;
+  }else if(b.dataset.town)delete b.dataset.town;
   const side=zoom<1.7?'18px':zoom<3?'25px':'36px';
   if(b.style.width!==side)b.style.width=b.style.height=side;
   if(b.hidden)b.hidden=false;
@@ -77,7 +81,7 @@ function dispatchDial(kind){
  const brass=kind==='station',gate=kind==='portal';
  let marks='';
  for(let i=0;i<36;i++)marks+='<path transform="rotate('+i*10+')" d="M0 -26v'+(i%3?2:5)+'"/>';
- const face=brass?'<path d="M-15 9A18 18 0 1 1 15 9" stroke-width="2"/><path fill="#e79559" d="M-2 2L14 -14L2 3Z"/><circle r="3" fill="currentColor"/><text text-anchor="middle" y="15" font-size="7" stroke="none" fill="currentColor">PSI</text>':gate?'<g class="astrolabe"><ellipse rx="19" ry="8" transform="rotate(35)"/><ellipse rx="19" ry="8" transform="rotate(-35)"/><path d="M0 -20L7 0L0 20L-7 0Z"/><circle r="4" fill="#efc9ff"/></g>':'<path d="M0 -20L4 -4L18 0L4 4L0 20L-4 4L-18 0L-4 -4Z"/><path fill="#fff2ce" d="M0 -20L4 -4L0 0L-4 -4Z"/><circle r="2"/>';
+ const face=brass?'<path d="M-15 9A18 18 0 1 1 15 9" stroke-width="2"/><path class="pointer" fill="#e79559" d="M-2 2L14 -14L2 3Z"/><circle r="3" fill="currentColor"/><text text-anchor="middle" y="15" font-size="7" stroke="none" fill="currentColor">PSI</text>':gate?'<g class="astrolabe"><ellipse rx="19" ry="8" transform="rotate(35)"/><ellipse rx="19" ry="8" transform="rotate(-35)"/><path d="M0 -20L7 0L0 20L-7 0Z"/><circle r="4" fill="#efc9ff"/></g>':'<path d="M0 -20L4 -4L18 0L4 4L0 20L-4 4L-18 0L-4 -4Z"/><path fill="#fff2ce" d="M0 -20L4 -4L0 0L-4 -4Z"/><circle r="2"/>';
  return '<svg viewBox="-32 -32 64 64" aria-hidden="true" stroke="currentColor" fill="none"><circle r="30" stroke-width="2"/><circle r="27"/>'+marks+face+'</svg>';
 }
 function dispatchBuild(root,kind){
@@ -118,14 +122,16 @@ function officeOpen(site,kind){
  d.hidden=true;d.dataset.kind=kind;$('office-message').textContent='';
  const root=RF27_officeDeparture(site,kind),pos=trCoords(root);
  dispatchBuild(root,kind);officePopulate();pauseSpin();
+ if(kind==='portal')$('office-title').textContent=root.name;
+ if(kind==='station')$('office-title').textContent=site.name.replace(/ railway station$/i,'');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches||!$('motion').checked;
  dispatch.pending=true;
  if(pos){
   const narrow=$('view').clientWidth<840;
   const z=Math.max(zoom,8.7);
-  edgeCinematic=$('camera').value==='horizon';cameraManualTilt=false;
+  edgeCinematic=false;cameraManualTilt=false;
   omniDirection[0]=0;omniDirection[1]=-1;
-  zoomAnchor={world:civDirection(...pos),radius:Math.hypot(...civSurface(...pos,$('relief').checked?Number($('strength').value):0)),
+  zoomAnchor={terminal:true,world:civDirection(...pos),radius:Math.hypot(...civSurface(...pos,$('relief').checked?Number($('strength').value):0)),
    x:narrow?0:-.12,y:narrow?.245:0,start:Math.log(zoom),end:Math.log(z),center:false,flightGain:0,flightStart:reduce?null:performance.now()};
   targetZoom=z;if(reduce)zoom=z;
  }
@@ -137,6 +143,8 @@ function officeDraw(){
  if(zoomAnchor&&cameraMoving){request();return}
  dispatch.pending=false;officeShown=true;
  const d=$('transport-popup');d.hidden=false;
+ const chosen=$('office-routes').querySelector('[aria-pressed=true]');
+ if(chosen)$('office-routes').scrollTop=Math.max(0,chosen.offsetTop-$('office-routes').offsetTop-8);
  $('view').classList.add('dispatch-open');$('office-close').focus({preventScroll:true});
 }
 function officeClose(){
@@ -148,6 +156,37 @@ function dispatchMetal(c,w,h){
  const x=w*(.5+.42*fxLight[0]),y=h*(.5-.42*fxLight[1]);
  const shine=c.createRadialGradient(x,y,0,x,y,Math.max(w,h)*.76);
  const daylight=!$('terminator').checked||fxLight[2]>0;
- const colors=daylight?['#fffbe0','#ffe293','#a8783c','#f6daa1','#977044']:['#f8edc9','#c6b08e','#746a61','#b49771','#635f60'];
+ const colors=daylight?['#fffbd8','#e3c98f','#aa804b','#fff7d2','#977044']:['#f8edc9','#c6b08e','#887550','#eed7a4','#736758'];
  [0,.16,.4,.55,1].forEach((k,i)=>shine.addColorStop(k,colors[i]));return shine;
+}
+function RF25_project(r,f,direction){
+ const samples=r.samples,parts=[],rot=f.rot,k=f.lens[0],w=f.cw,h=f.ch,limit=Math.max(w,h)*.4;
+ let last=null,part=[];
+ const flush=()=>{if(part.length>1)parts.push(part);part=[];};
+ for(let i=0;i<samples.length;i++){
+  const q=samples[direction===-1?samples.length-1-i:i],s=q.surface;
+  if(rot[6]*s[0]+rot[7]*s[1]+rot[8]*s[2]<=k*(s[0]*s[0]+s[1]*s[1]+s[2]*s[2])){if(last)flush();last=null;continue}
+  const p=civProject(q.visual,f);if(!p){if(last)flush();last=null;continue}
+  if(last){
+   const dx=p[0]-last[0],dy=p[1]-last[1];
+   if(dx*dx+dy*dy>limit*limit||Math.max(last[0],p[0])< -12||Math.min(last[0],p[0])>w+12||Math.max(last[1],p[1])< -12||Math.min(last[1],p[1])>h+12){if(part.length)flush()}
+   else{if(!part.length)part.push(last);part.push(p)}
+  }
+  last=p;
+ }
+ flush();return parts;
+}
+function dispatchService(from,to,mode){
+ const kind={railway:'station',ship:'port',portal:'portal'}[mode];
+ if(!kind)return false;
+ const hub=dispatchIndex().find(a=>a.x.id===from);
+ const site=hub?.sites.find(a=>a.kind===kind);
+ if(!site)return false;
+ dispatchSelect(site,[hub]);
+ const i=officePlans.findIndex(p=>p.mode===mode&&p.to.id===to);
+ if(i>=0){
+  const b=$('office-routes').querySelectorAll('.office-route')[i];
+  b?.click();
+ }
+ return true;
 }
