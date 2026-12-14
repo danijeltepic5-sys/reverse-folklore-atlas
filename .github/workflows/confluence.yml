@@ -1,0 +1,31 @@
+name: Confluence offline preview
+on:
+  push:
+    branches: [atlas-ii-confluence]
+    paths: ['atlas-ii/confluence/**', '.github/workflows/confluence.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          node --test atlas-ii/tests/*.mjs
+          node atlas-ii/confluence/test.mjs
+          node atlas-ii/confluence/build.mjs
+      - run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python atlas-ii/confluence/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: confluence-review
+          path: review/
+          retention-days: 7
