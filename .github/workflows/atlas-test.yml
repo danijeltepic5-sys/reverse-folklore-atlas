@@ -62,9 +62,17 @@ jobs:
           controls = "<style id=\"rf-popup-controls\">\n#iae-lab #destination-close,#iae-lab #office-close{\n  box-sizing:border-box;min-width:32px;min-height:32px;font-size:19px;\n  touch-action:manipulation;transition:filter .14s ease,box-shadow .14s ease\n}\n#iae-lab #destination-close:focus-visible,#iae-lab #office-close:focus-visible{\n  outline:2px solid #fff1bc;outline-offset:2px\n}\n@media(hover:hover){\n  #iae-lab #destination-close:hover,#iae-lab #office-close:hover{filter:brightness(1.25)}\n}\n@media(pointer:coarse),(max-width:800px){\n  #iae-lab #destination-close,#iae-lab #office-close{min-width:44px;min-height:44px}\n  #iae-lab #destination-heading{right:54px}\n}\n#iae-lab #destination-close:active,#iae-lab #office-close:active{filter:brightness(.82)}\n@media(prefers-reduced-motion:reduce){\n  #iae-lab #destination-close,#iae-lab #office-close{transition:none}\n}\n</style>"
           if s.count('</style></head><body><main id="iae-lab">') != 1: raise SystemExit('Missing popup style anchor')
           raw=s.replace('</style></head><body><main id="iae-lab">','</style>'+controls+'</head><body><main id="iae-lab">',1).encode('utf-8')
+          # Apply visual-only office polish after verifying the complete previous candidate.
+          if hashlib.sha256(raw).hexdigest()!='a41bd35452e6b3c5c73b31fb9c3aa792f80e3e7e8c2f6cd901a82bf4f111e41b': raise SystemExit('Popup candidate checksum mismatch')
+          office_style="<style id=\"rf-office-cohesion\">\n#iae-lab #transport-popup:is([data-kind=station],[data-kind=port]){--office-edge:#b69a65;--office-light:#f1dfba;--office-muted:#c2cbbd;--office-dark:#14251f;--office-accent:#c6a571;background:#14251f;animation:none;box-shadow:0 5px 16px #0009;border-radius:7px;padding:3px}\n#iae-lab #transport-popup[data-kind=port]{--office-accent:#86aeba}\n#iae-lab #transport-popup:is([data-kind=station],[data-kind=port]) #office-body{background:#182b25;color:#f1dfba;scrollbar-width:thin;scrollbar-color:#a58b5e #182b25;padding:10px}\n#iae-lab #transport-popup:is([data-kind=station],[data-kind=port]) :is(#office-title,#office-kicker){color:#f1dfba}\n#iae-lab #transport-popup:is([data-kind=station],[data-kind=port]) :is(#office-status,#office-message,p.iae-muted,.office-route small){color:#c2cbbd}\n#iae-lab #transport-popup:is([data-kind=station],[data-kind=port]) #office-kicker{color:var(--office-accent)}\n#iae-lab #transport-popup:is([data-kind=station],[data-kind=port]) :is(.office-route,#office-begin,#office-close,#office-post){background:#263b32;color:#f1dfba;animation:none;box-shadow:none;border-color:#8f7950;border-radius:4px}\n#iae-lab #transport-popup:is([data-kind=station],[data-kind=port]) #office-routes .office-route{border-left:3px solid var(--office-accent);font-size:12px;line-height:1.35;min-height:44px}\n#iae-lab #transport-popup:is([data-kind=station],[data-kind=port]) #office-routes .office-route[aria-pressed=true]{background:#45533a;border-color:#e6c98e;outline:1px solid #e6c98e;outline-offset:1px;filter:none}\n#iae-lab #transport-popup:is([data-kind=station],[data-kind=port]) :is(.office-route,#office-close,#office-begin,#office-post):focus-visible{outline:2px solid #fff1bc;outline-offset:1px}\n@media(hover:hover){#iae-lab #transport-popup:is([data-kind=station],[data-kind=port]) #office-routes .office-route:not(:disabled):not([aria-pressed=true]):hover{background:#344b3e}}\n</style>"
+          anchor=b'</style></head><body><main id="iae-lab">'
+          if raw.count(anchor)!=1: raise SystemExit('Office style anchor is not unique')
+          before=raw
+          raw=raw.replace(anchor,b'</style>'+office_style.encode('utf-8')+b'</head><body><main id="iae-lab">',1)
+          if raw.replace(office_style.encode('utf-8'),b'',1)!=before: raise SystemExit('Unexpected non-style candidate change')
           sha=hashlib.sha256(raw).hexdigest()
           p.write_bytes(raw)
-          Path('atlas-test-results/candidate.json').write_text(json.dumps({'baseline_sha256':expected,'candidate_sha256':sha,'candidate_bytes':len(raw),'changes':['responsive popup close buttons','restore native terminal layer','expose descent selector','separate mobile controls','read-only QA state hook','map legacy Valenthir docks to actual shipping terminal','identify departure explicitly','local camera depression 55 degrees','compact mobile medallions and 44px terminal targets','visible selected terminal and keyboard focus','stable marker node reuse','city label collision bounds','selected city remains visible','adaptive anchored windows','screen-aware bounded terminal layout','reserve city labels and visible controls','stable relative slots','correct mobile centered medallion dimensions']},indent=2))
+          Path('atlas-test-results/candidate.json').write_text(json.dumps({'baseline_sha256':expected,'candidate_sha256':sha,'candidate_bytes':len(raw),'changes':['unified transport office palette, readable routes and static ornament','responsive popup close buttons','restore native terminal layer','expose descent selector','separate mobile controls','read-only QA state hook','map legacy Valenthir docks to actual shipping terminal','identify departure explicitly','local camera depression 55 degrees','compact mobile medallions and 44px terminal targets','visible selected terminal and keyboard focus','stable marker node reuse','city label collision bounds','selected city remains visible','adaptive anchored windows','screen-aware bounded terminal layout','reserve city labels and visible controls','stable relative slots','correct mobile centered medallion dimensions']},indent=2))
           PY
       - name: Check terminal stability during simulated pans
         run: |
@@ -194,6 +202,22 @@ jobs:
                           entry['popup_ready']=True
                       entry['state']=atlas_state(page)
                       if check: entry['observed_expected']=bool(check(entry['state']))
+                      if label in ('05-station','06-port','06b-ship-selection'):
+                          entry['office_style']=page.evaluate('''() => {
+                            const card=document.getElementById('transport-popup'), body=document.getElementById('office-body'), rows=[...document.querySelectorAll('#office-routes .office-route')];
+                            const c=getComputedStyle(card), b=getComputedStyle(body);
+                            return {kind:card.dataset.kind,background:b.backgroundColor,image:b.backgroundImage,animation:c.animationName,rows:rows.map(e=>{const s=getComputedStyle(e);return {background:s.backgroundColor,accent:s.borderLeftColor,animation:s.animationName,height:e.getBoundingClientRect().height,font:s.fontSize,selected:e.getAttribute('aria-pressed')==='true'}})};
+                          }''')
+                          theme=entry['office_style']
+                          accent='rgb(198, 165, 113)' if label=='05-station' else 'rgb(134, 174, 186)'
+                          entry['theme_expected']=bool(theme['kind']==('station' if label=='05-station' else 'port') and theme['background']=='rgb(24, 43, 37)' and theme['image']=='none' and theme['animation']=='none' and theme['rows'] and all(r['animation']=='none' and r['height']>=43.5 and r['font']=='12px' and (r['background']=='rgb(69, 83, 58)' if r['selected'] else r['background'] in ('rgb(38, 59, 50)','rgb(52, 75, 62)') and r['accent']==accent) for r in theme['rows']) and (label!='06b-ship-selection' or any(r['selected'] for r in theme['rows'])))
+                          entry['observed_expected']=entry['observed_expected'] and entry['theme_expected']
+                      if label in ('03-local-camera','07-horizon-camera','10-nortfall-layout','11-karanthia-layout'):
+                          entry['camera_frame_timing']=page.evaluate('''() => {
+                            const m=window.__qaCameraFrames;if(!m)return null;m.active=false;
+                            const d=m.times.slice(1).map((t,i)=>t-m.times[i]).sort((a,b)=>a-b);
+                            return {frames:m.times.length,elapsedMs:m.times.at(-1)-m.times[0],medianMs:d[Math.floor(d.length*.5)]??null,p95Ms:d[Math.floor(d.length*.95)]??null,maxMs:d.at(-1)??null};
+                          }''')
                   except Exception as e: entry['state_error']=str(e)[:1500]
                   try:
                       page.screenshot(path=str(out/(name+'-'+label+'.png')),timeout=60000)
@@ -210,6 +234,12 @@ jobs:
                   if not page.locator('#iae-drawer').evaluate("e=>e.classList.contains('is-open')"):
                       click(page.locator('#iae-open'))
                   click(page.locator('#atlas-settings'))
+                  page.evaluate('''() => {
+                    if(window.__qaCameraFrames)window.__qaCameraFrames.active=false;
+                    const m={active:true,times:[]};window.__qaCameraFrames=m;
+                    function sample(t){if(!m.active)return;m.times.push(t);if(m.times.length<10000)requestAnimationFrame(sample);}
+                    requestAnimationFrame(sample);
+                  }''')
                   page.locator('#camera').select_option(mode,timeout=10000)
                   # The software renderer can starve animation frames; allow a real click more time.
                   close=page.locator('#iae-close')
