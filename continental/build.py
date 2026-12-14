@@ -120,6 +120,19 @@ patch('w=Math.min(248,f.cw-24)','w=Math.min(288,f.cw-24)')
 patch('height=Math.min(340,Math.max(72','height=Math.min(396,Math.max(72')
 patch("solarState=solarAt(Date.now());","solarState=solarAt(Date.now()+(window.ctSunOffset||0));")
 
+# Animate offset corrections only. Camera projection must stay synchronous.
+patch("const [dx,dy]=a.off,link=dx+','+dy;", """const [dx,dy]=a.off,link=dx+','+dy;
+const before=b._pin;
+if(before&&before.id===a.x.id&&before.link!==link&&performance.now()-before.time<300&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+ b._move?.cancel();
+ b._move=b.animate([{translate:(before.dx-dx)+'px '+(before.dy-dy)+'px'},{translate:'0px 0px'}],{duration:180,easing:'cubic-bezier(.23,.8,.3,1)'});
+}
+b._pin={id:a.x.id,link,dx,dy,time:performance.now()};""")
+patch("if(!RF29_fit(bounds,f,reserved))continue;\n  ctSlots.set", """if(off===old){
+   if(bounds.l<1||bounds.t<1||bounds.r>f.cw-1||bounds.b>f.ch-1||reserved.some(a=>RF28_overlap(a,bounds,1)))continue;
+  }else if(!RF29_fit(bounds,f,reserved))continue;
+  ctSlots.set""")
+
 for i in (1,2,3):
  name='iae-assets-%d.js'%i
  data=(base/name).read_text()
