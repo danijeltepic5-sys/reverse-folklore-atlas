@@ -2,12 +2,14 @@
 // node atlas-ii/scripts/compare-browser.mjs
 import {chromium} from 'playwright';
 import {spawn,execFileSync} from 'node:child_process';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const out=fileURLToPath(new URL('../../atlas-acceptance-output/',import.meta.url));
 const base='http://127.0.0.1:18769';
 execFileSync(process.execPath,['atlas-ii/scripts/build-legacy-candidate.mjs','--compact'],{cwd:root,stdio:'inherit'});
+const generated=await readFile(root+'atlas-ii/generated-candidate/compact.html','utf8');
+const tiles=JSON.parse(generated.match(/const TILE_URLS=(\[[\s\S]*?\]);/)[1]);
 const server=spawn('python3',['-m','http.server','18769','--bind','127.0.0.1'],{cwd:root,stdio:'ignore'});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const results=[];
@@ -32,17 +34,22 @@ try{
     await context.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin===base||['data:','blob:'].includes(u.protocol))return route.continue();item.blockedExternal.push(u.origin);return route.abort();});
     page.on('pageerror',e=>item.errors.push(String(e)));
     page.on('response',r=>{if(r.url().startsWith(base)&&r.status()>=400)item.failedLocal.push(r.url()+' '+r.status());});
-    await page.addInitScript(()=>{
-     window.__acceptance={allocations:[],draws:0,contexts:0,lost:0,uploads:0};
+    await page.addInitScript(paths=>{
+     const tileIndex=new Map(paths.map((p,k)=>[p,k]));
+     window.__acceptance={tiles8:0,tiles16:0,allocations:[],draws:0,contexts:0,lost:0,uploads:0};
      const get=HTMLCanvasElement.prototype.getContext;
      HTMLCanvasElement.prototype.getContext=function(kind,...args){const c=get.call(this,kind,...args);if(c&&/^webgl|experimental-webgl/.test(kind))window.__acceptance.contexts++;return c;};
-     for(const proto of [window.WebGLRenderingContext?.prototype,window.WebGL2RenderingContext?.prototype])if(proto)for(const key of ['drawArrays','drawElements','texSubImage2D']){if(!Object.hasOwn(proto,key))continue;const old=proto[key];proto[key]=function(...args){if(key==="texSubImage2D")window.__acceptance.uploads++;else window.__acceptance.draws++;return old.apply(this,args);};}
+     for(const proto of [window.WebGLRenderingContext?.prototype,window.WebGL2RenderingContext?.prototype])if(proto)for(const key of ['drawArrays','drawElements','texSubImage2D']){if(!Object.hasOwn(proto,key))continue;const old=proto[key];proto[key]=function(...args){if(key==="texSubImage2D"){
+      window.__acceptance.uploads++;
+      const url=args.at(-1)?.src;
+      if(url){const k=tileIndex.get(url.slice(url.indexOf('textures/')));if(k!==undefined)window.__acceptance[k>=512?'tiles16':'tiles8']++;}
+     }else window.__acceptance.draws++;return old.apply(this,args);};}
      for(const proto of [window.WebGLRenderingContext?.prototype,window.WebGL2RenderingContext?.prototype])if(proto&&Object.hasOwn(proto,'texImage2D')){
       const alloc=proto.texImage2D;
       proto.texImage2D=function(...args){if(args.length>=9&&args[3]===args[4]&&args[3]>=1024)window.__acceptance.allocations.push(args[3]);return alloc.apply(this,args)};
      }
      window.addEventListener('webglcontextlost',()=>window.__acceptance.lost++,true);
-    });
+    },tiles);
     const started=Date.now();
     await page.goto(base+target.path,{waitUntil:'load',timeout:90000});
     await page.waitForFunction(()=>window.__acceptance.draws>0,{},{timeout:90000});
@@ -63,6 +70,10 @@ try{
      }
      if(stage)await page.waitForFunction(n=>window.__acceptance.draws>n,before,{timeout:30000});
      await page.waitForTimeout(4500);
+     if(stage===2&&target.name==='compact'){
+      // Under software GL, let camera easing finish before testing idle-gated page uploads.
+      await page.waitForFunction(()=>window.__acceptance.tiles16>0&&window.__acceptance.tiles8>0,undefined,{timeout:110000,polling:500});
+     }
      const status=await page.locator(target.error).isVisible();
      const snapshot=await page.evaluate(sel=>{const c=document.querySelector(sel);return {width:c.width,height:c.height,...window.__acceptance,hud:document.querySelector('#hud')?.textContent||null};},target.canvas);
      const filename=profileName+'-'+target.name+'-'+stage+'.png';
