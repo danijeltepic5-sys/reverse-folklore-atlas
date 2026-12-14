@@ -232,10 +232,19 @@ with sync_playwright() as p:
    save('starting-register')
    assert page.locator('#destination-name').inner_text()=='The White Fortress'
    click('#destination-close')
+   # The city province can fill the entire close-up. Pull back two wheel
+   # steps to see the adjoining countryside while staying above 2.5x.
+   page.mouse.move(w*.5,h*.56)
+   for _ in range(2):
+    page.mouse.wheel(0,330)
+    page.wait_for_function("()=>Math.abs(__atlasReadState().zoom-__atlasReadState().targetZoom)<.001",timeout=90000)
+    page.wait_for_timeout(850)
+   res['surveyZoom']=page.evaluate('__atlasReadState().zoom')
+   assert 2.5<=res['surveyZoom']<6
    point=page.evaluate('''()=>{
     const c=document.querySelector('#cv'),v=c.getBoundingClientRect(),d=IAETravelDiagnostics();
-    for(let j=0;j<=8;j++)for(let i=0;i<=10;i++){
-     const x=v.x+v.width*(.23+.052*i),y=v.y+v.height*(.39+.053*j);
+    for(let j=0;j<=16;j++)for(let i=0;i<=18;i++){
+     const x=v.x+v.width*(.05+.05*i),y=v.y+v.height*(.29+.039*j);
      if(document.elementFromPoint(x,y)===c&&d.destination(d.cellAt(x,y))>=1000000)return [x,y];
     }
    }''')
