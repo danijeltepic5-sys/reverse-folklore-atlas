@@ -216,6 +216,7 @@ patch("RF25_scene={w,h,dpr,size,flows,focus,nodes:", "RF25_scene={w,h,dpr,size,f
 patch("ink(flows.selectedShip,'#d6ffff',1.4,5.5,24);","""ink(flows.selectedShip,'#d6ffff',1.4,5.5,24);
  c.save();c.globalCompositeOperation='screen';c.globalAlpha=.42;
  ink(flows.ship,scene.foil,1.05,6.7,15);ink(flows.selectedPortal,scene.foil,1.15,28,26);c.restore();""")
+patch('if(selected){c.globalAlpha=.6;c.beginPath();c.arc(0,0,r+2','if(selected){c.globalAlpha*=.6;c.beginPath();c.arc(0,0,r+2')
 for i in (1,2,3):
  name='iae-assets-%d.js'%i
  data=(base/name).read_text()
