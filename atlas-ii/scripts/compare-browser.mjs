@@ -33,10 +33,10 @@ try{
     page.on('pageerror',e=>item.errors.push(String(e)));
     page.on('response',r=>{if(r.url().startsWith(base)&&r.status()>=400)item.failedLocal.push(r.url()+' '+r.status());});
     await page.addInitScript(()=>{
-     window.__acceptance={draws:0,contexts:0,lost:0};
+     window.__acceptance={draws:0,contexts:0,lost:0,uploads:0};
      const get=HTMLCanvasElement.prototype.getContext;
      HTMLCanvasElement.prototype.getContext=function(kind,...args){const c=get.call(this,kind,...args);if(c&&/^webgl|experimental-webgl/.test(kind))window.__acceptance.contexts++;return c;};
-     for(const proto of [window.WebGLRenderingContext?.prototype,window.WebGL2RenderingContext?.prototype])if(proto)for(const key of ['drawArrays','drawElements']){if(!Object.hasOwn(proto,key))continue;const old=proto[key];proto[key]=function(...args){window.__acceptance.draws++;return old.apply(this,args);};}
+     for(const proto of [window.WebGLRenderingContext?.prototype,window.WebGL2RenderingContext?.prototype])if(proto)for(const key of ['drawArrays','drawElements','texSubImage2D']){if(!Object.hasOwn(proto,key))continue;const old=proto[key];proto[key]=function(...args){if(key==="texSubImage2D")window.__acceptance.uploads++;else window.__acceptance.draws++;return old.apply(this,args);};}
      window.addEventListener('webglcontextlost',()=>window.__acceptance.lost++,true);
     });
     const started=Date.now();
@@ -48,7 +48,16 @@ try{
     const canvas=page.locator(target.canvas);
     const zoom=page.locator(target.plus);
     for(let stage=0;stage<target.steps.length;stage++){
-     for(let i=0;i<target.steps[stage];i++)await zoom.click({timeout:15000});
+     const before=await page.evaluate(()=>window.__acceptance.draws);
+     for(let i=0;i<target.steps[stage];i++){
+      if(target.canvas==='#cv'){
+       const rect=await canvas.boundingBox();
+       await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);
+       await page.mouse.wheel(0,-269);
+       await page.waitForTimeout(420);
+      }else await zoom.click({timeout:15000});
+     }
+     if(stage)await page.waitForFunction(n=>window.__acceptance.draws>n,before,{timeout:30000});
      await page.waitForTimeout(4500);
      const status=await page.locator(target.error).isVisible();
      const snapshot=await page.evaluate(sel=>{const c=document.querySelector(sel);return {width:c.width,height:c.height,...window.__acceptance,hud:document.querySelector('#hud')?.textContent||null};},target.canvas);
