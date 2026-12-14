@@ -9,7 +9,7 @@ with sync_playwright() as p:
  live=browser.new_page(viewport={'width':1240,'height':770})
  try:
   response=live.goto('https://danijeltepic5-sys.github.io/reverse-folklore-atlas/?shared=1&embed=stage&v=3',wait_until='domcontentloaded',timeout=60000)
-  report['public']=[live.title(),response.status,hashlib.sha256(response.body()).hexdigest()]
+  report['public']=[live.title(),response.status,live.url]
   live.wait_for_timeout(6800)
   live.screenshot(path=out/'public.png')
  except Exception as e:report['publicError']=str(e)[:200]
