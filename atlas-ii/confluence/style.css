@@ -51,3 +51,38 @@ legend{position:absolute;clip-path:inset(100%)}fieldset label{letter-spacing:0;t
 }
 @media(max-height:530px){.brand small,#revision{display:none}header{padding:3px 8px;flex-wrap:nowrap}nav{width:auto;order:0}nav button{font-size:12px}.brand h1{font-size:15px}#dossier{left:5px;width:42%;max-height:calc(100% - 10px);bottom:5px}.cap h2{font-size:16px}#actions>*{min-height:32px}.cap{padding:4px 7px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Let secondary links scroll with the location rather than trapping the reading area. */
+.more-links{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
+.more-links>*{flex:1 1 110px;display:grid;place-items:center;text-align:center;font-size:13px;padding:6px}
+#actions:empty{display:none}
+#dossier .story summary{cursor:pointer;padding:9px 0;color:#ecd39e}
+#dossier .story[open] summary{border-bottom:1px solid #ba995455;margin-bottom:6px}
+#dossier .story p{font-size:14px;line-height:1.55}
+#dossier .cap{flex-shrink:0}#info{flex:auto}
+#dossier .atlas-child-list button{min-height:44px}
+#dossier .atlas-child-list button[data-service]{border-left:3px solid #e0bb79;background:linear-gradient(130deg,#583841,#292e25)}
+#dossier .atlas-child-list button[data-service=port]{border-color:#82b4bf;background:linear-gradient(130deg,#24414a,#182627)}
+.marker--state .marker-glyph{border-bottom:2px solid var(--accent)}
+@media(max-width:760px){
+ #dossier{max-height:49%}
+ #actions{flex-shrink:0}#actions>*{min-height:44px}
+ #info .atlas-section-label{margin:5px 0}
+ #info:has(.story) .atlas-child-list{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;padding:3px 0 7px;scrollbar-width:thin}
+ #info:has(.story) .atlas-child-list button{flex:none;width:116px;min-height:62px;scroll-snap-align:start;white-space:normal;padding:6px 7px;font-size:13px}
+ #info:has(.story) .atlas-child-list button:after{margin-left:5px}
+}
+@media(max-height:680px) and (max-width:760px){
+ #dossier .cap{padding:2px 6px}
+ #dossier .cap small{display:none}
+ #dossier .cap h2{font-size:17px}
+ #dossier #info{padding:3px 7px}
+ #dossier #info p.atlas-section-label{display:none}
+ #info:has(.story) .atlas-child-list button{min-height:48px}
+ #dossier .story summary{padding:5px 0}
+ #dossier #actions{padding:3px}
+ .note{font-size:10px;line-height:1.3;padding:5px 8px}
+ .inside{padding:8px}.tabs{margin-top:6px}
+ #officeTitle{font-size:17px}
+ #office .cap small{font-size:9px;letter-spacing:.07em}
+}
+@media(max-height:530px){#dossier{max-height:calc(100% - 10px)}}
