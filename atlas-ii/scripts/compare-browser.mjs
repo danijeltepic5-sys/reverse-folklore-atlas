@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const out=fileURLToPath(new URL('../../atlas-acceptance-output/',import.meta.url));
 const base='http://127.0.0.1:18769';
-execFileSync(process.execPath,['atlas-ii/scripts/build-legacy-candidate.mjs'],{cwd:root,stdio:'inherit'});
+execFileSync(process.execPath,['atlas-ii/scripts/build-legacy-candidate.mjs','--compact'],{cwd:root,stdio:'inherit'});
 const server=spawn('python3',['-m','http.server','18769','--bind','127.0.0.1'],{cwd:root,stdio:'ignore'});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const results=[];
@@ -19,7 +19,7 @@ try{
  if(!listening)throw Error('Local server unavailable');
  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  for(const profile of [{name:'desktop',viewport:{width:1280,height:800},deviceScaleFactor:1},{name:'mobile',viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/134.0.0.0 Mobile Safari/537.36'}]){
-  for(const target of [{name:'atlas-i',path:'/index.html',canvas:'#cv',plus:'#plus',error:'#err',steps:[0,3,2]},{name:'legacy-on-demand',path:'/atlas-ii/generated-candidate/index.html',canvas:'#cv',plus:'#plus',error:'#err',steps:[0,3,2]},{name:'atlas-ii',path:'/atlas-ii/carina-preview.html',canvas:'#map',plus:'#in',error:'#renderStatus',steps:[0,4,2]}]){
+  for(const target of [{name:'atlas-i',path:'/index.html',canvas:'#cv',plus:'#plus',error:'#err',steps:[0,3,2]},{name:'legacy-on-demand',path:'/atlas-ii/generated-candidate/index.html',canvas:'#cv',plus:'#plus',error:'#err',steps:[0,3,2]},{name:'compact',path:'/atlas-ii/generated-candidate/compact.html',canvas:'#cv',plus:'#plus',error:'#err',steps:[0,3,2]},{name:'atlas-ii',path:'/atlas-ii/carina-preview.html',canvas:'#map',plus:'#in',error:'#renderStatus',steps:[0,4,2]}]){
    const {name:profileName,...options}=profile;
    const context=await browser.newContext(options);
    const page=await context.newPage();
@@ -33,10 +33,14 @@ try{
     page.on('pageerror',e=>item.errors.push(String(e)));
     page.on('response',r=>{if(r.url().startsWith(base)&&r.status()>=400)item.failedLocal.push(r.url()+' '+r.status());});
     await page.addInitScript(()=>{
-     window.__acceptance={draws:0,contexts:0,lost:0,uploads:0};
+     window.__acceptance={allocations:[],draws:0,contexts:0,lost:0,uploads:0};
      const get=HTMLCanvasElement.prototype.getContext;
      HTMLCanvasElement.prototype.getContext=function(kind,...args){const c=get.call(this,kind,...args);if(c&&/^webgl|experimental-webgl/.test(kind))window.__acceptance.contexts++;return c;};
      for(const proto of [window.WebGLRenderingContext?.prototype,window.WebGL2RenderingContext?.prototype])if(proto)for(const key of ['drawArrays','drawElements','texSubImage2D']){if(!Object.hasOwn(proto,key))continue;const old=proto[key];proto[key]=function(...args){if(key==="texSubImage2D")window.__acceptance.uploads++;else window.__acceptance.draws++;return old.apply(this,args);};}
+     for(const proto of [window.WebGLRenderingContext?.prototype,window.WebGL2RenderingContext?.prototype])if(proto&&Object.hasOwn(proto,'texImage2D')){
+      const alloc=proto.texImage2D;
+      proto.texImage2D=function(...args){if(args.length>=9&&args[3]===args[4]&&args[3]>=1024)window.__acceptance.allocations.push(args[3]);return alloc.apply(this,args)};
+     }
      window.addEventListener('webglcontextlost',()=>window.__acceptance.lost++,true);
     });
     const started=Date.now();
@@ -64,6 +68,7 @@ try{
      const filename=profileName+'-'+target.name+'-'+stage+'.png';
      await page.screenshot({path:out+'/'+filename,timeout:30000});
      item.stages.push({stage,approximateZoom:stage===0?1:Math.pow(target.name==='atlas-ii'?1.3:1.4,target.steps.slice(0,stage+1).reduce((a,b)=>a+b,0)),snapshot,visibleError:status,screenshot:filename,transfers:await transfers()});
+     if(target.name==='compact'&&!snapshot.allocations.includes(1806))throw Error('Compact texture missing');
      if(status||snapshot.lost||!snapshot.draws||!snapshot.width||!snapshot.height)throw Error('Rendering smoke gate failed');
     }
     const b=await canvas.boundingBox();
@@ -82,6 +87,6 @@ try{
  }
 }finally{
  await browser?.close();server.kill();
- await writeFile(out+'/report.json',JSON.stringify({mode:'software-WebGL smoke test; original and on-demand candidate use identical code and zoom steps; Atlas II is diagnostic only. Uncompressed localhost response-body bytes, first draw observation after page load; not physical-device FPS or production network measurements',results},null,2));
+ await writeFile(out+'/report.json',JSON.stringify({mode:'software-WebGL smoke test; original and on-demand candidate use matched wheel inputs; Atlas II is diagnostic only. Uncompressed localhost response-body bytes, first draw observation after page load; not physical-device FPS or production network measurements',results},null,2));
 }
-if(results.length!==6||results.some(x=>x.status!=='pass'))process.exitCode=1;
+if(results.length!==8||results.some(x=>x.status!=='pass'))process.exitCode=1;
