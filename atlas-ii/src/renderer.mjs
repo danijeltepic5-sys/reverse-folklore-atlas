@@ -12,7 +12,7 @@ uniform vec3 uRight;
 uniform vec3 uUp;
 uniform vec3 uForward;
 varying mediump vec4 vColor;
-varying mediump vec3 vNormal;
+varying ATLAS_WORLD_PREC vec3 vNormal;
 varying ATLAS_WORLD_PREC vec3 vWorld;
 varying mediump vec4 vSurface;
 void main(){
@@ -33,7 +33,7 @@ void main(){
 export const fragmentShader=`
 precision mediump float;
 varying mediump vec4 vColor;
-varying mediump vec3 vNormal;
+varying ATLAS_WORLD_PREC vec3 vNormal;
 varying ATLAS_WORLD_PREC vec3 vWorld;
 varying mediump vec4 vSurface;
 uniform float uDetail;
