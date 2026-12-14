@@ -76,3 +76,26 @@ Branch `atlas-ii-visuals` is isolated from both `main` and `atlas-ii`. Canonical
 - Both the vertex and fragment normal varyings now use the same precision macro as the world coordinate to reduce precision loss in derivative-based shading.
 - Checks actually executed: 512 tile-address cases, 75 viewport/zoom/orientation cases, 16 pack-format checks, exact 512-tile legacy comparison and dimension checks; mocked cache loading, eviction, lookup uniqueness, visibility suspension, zoom-out fallback, failed-pack fallback, low-precision fallback and disposal. Syntax-checked regenerated offline cinematic bundle. Run `node tests/regions.test.mjs` to reproduce the regional address and mock-cache checks.
 - This batch restores 8K imagery only. The original 16K tier, original biome-material atlas, atmospheric/relief effects and physical-device/WebGL visual and performance acceptance remain pending. The standalone non-nebula bundle intentionally uses its no-network fallback. Serve `carina-preview.html` from the branch to exercise imagery. Canonical data, political ownership, camera, background assets and production files remain unchanged. No production deployment.
+
+
+## Baseline-first correction (supersedes the batch-by-batch restoration roadmap)
+
+The existing Atlas I engine at main commit b81f3683dfff7ad1d0cd38869144e365e1982964 is the functional baseline. Atlas II remains a laboratory, not a deployment candidate. The 97-commit prototype branch before this audit introduced no changes outside atlas-ii/. Do not rebuild working legacy subsystems as separate milestones. Prefer incremental improvements to the full legacy engine on an isolated candidate branch; reuse Atlas II modules only when an isolated comparison shows a benefit and integration preserves behavior. No merge or live deployment is authorized by this audit.
+
+| System | Verified legacy source | Candidate decision |
+|---|---|---|
+| Texture streaming | index.html 296, 970–1008: 2,560 tile entries, 512 at 8K and 2,048 at 16K; 1,735 external array references and 825 inline tile data URLs; two-tier fallback, cache, prefetch, fade, deferred upload | Keep mature engine; evaluate lazy asset transport as one integrated change, not a separate reimplementation for each tier |
+| Relief and terrain LOD | 297, 736–749: 61,442 relief vertices, 122,880 base triangles, indexed mesh and dynamic refinement | Keep original displaced terrain and picking; derivative shading alone is not equivalent |
+| Adaptive rendering and camera | 767–954, 1885–1895 | Preserve zoom, manual tilt, relief anchors, quality scaling and coasting; compare before changing |
+| Atmospheric rendering | 701–734, 1434–1448 | Retain original weather, materials, night lights and fallback |
+| Territorial tools and labels | 1019–1204, 1271–1323, 1979–2012 | Preserve existing behavior and authoritative cell IDs |
+| Transport and Treasury | 1945–1975, 2036–2052 | Preserve existing revision handshake and ticket semantics; no live mutations in testing |
+| Preferences | 309–318 | Source audit found load/save functions restore defaults/update labels only; do not claim persistent preferences without acceptance testing |
+
+### Repeatable evidence and release gates
+
+- Run `node atlas-ii/scripts/audit-baseline.mjs` in a full checkout of this branch. This source guard checks original tile count, relief constants, key functions and untouched baseline files. It does not certify runtime behavior.
+- Run `node atlas-ii/scripts/compare-browser.mjs` with Playwright installed to obtain desktop/mobile-sized screenshots, WebGL draw/context counters, page errors, local asset failures and callback samples at orbital/intermediate/close zoom. Browser contexts are standalone, disposable and block external origins. The two previews use approximate zoom targets and different starting camera orientations; screenshots are diagnostic evidence, not pixel-perfect comparisons. Pointer-drag samples in software WebGL are not hardware or touch-performance certification.
+- Development-only GitHub Actions workflow `.github/workflows/atlas-acceptance.yml` runs these checks and retains a report plus screenshots. It uses read-only repository permission, no credentials persisted in checkout, no deployment, no live services. Real-device acceptance, exact geography-matched comparisons and full functional acceptance are separate gates.
+- Next engineering work should be one integrated, measurable improvement of the complete legacy engine (preferably deferred asset delivery, subject to measured loading and visual evidence). Compare cold-start transfer and load time, peak decoded/GPU memory where measurable, close-zoom visual quality, input smoothness, and functional regression before replacing anything.
+- Known limitation: the current assistant sandbox lacks network access to GitHub and a Playwright Chromium executable; the CI runner is the first available attempt at browser smoke testing, not a completed browser pass.
