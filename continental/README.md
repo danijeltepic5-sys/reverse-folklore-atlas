@@ -1,6 +1,6 @@
 # Continental Passage
 
-Build with `python continental/build.py` from the root of `atlas-continental-preview`. Open the resulting Imperial-Atlas-Continental.html directly from disk. The file includes all three image bundles. A web server changes the origin and disables the mock traveller.
+Build with `python continental/build.py` from the root of `atlas-continental-preview`. Open the resulting Imperial-Atlas-Continental.html directly from disk. The file includes all three image bundles. Both file:// and Android content:// top-level documents run the preview. An embedded page or a web server disables the mock traveller.
 
 ## Keep the world and the renderer together
 
@@ -23,3 +23,12 @@ Run `python continental/check.py` after installing Playwright and Chromium. Insp
 | Account boundary | The local preview starts in Lumenor. A preview from another departure moves the test traveller there. A reload clears the trip. Real account identity, signed fares, deductions, evidence and persistent arrival require separate forum validation. |
 
 The browser check accelerates the final arrival clock after recording movement. It does not measure real-device frame rate or certify the live forum. Test road, rail and portal journeys in addition to the automated ship journey before considering a release.
+
+## Android and harbour regression checks
+
+- The Android download manager can open a content URI. Run the protocol check in check.py before trusting a file-only desktop screenshot. World and the traveller button should both be visible.
+- Keep the original bronze and blue station and harbour artwork in the legacy source. The staging workflow's office_style override replaces it with a uniform panel.
+- Count every shipping endpoint. The 22 registered ports must each have at least one sailing. Valenthir docks is also an access point for terminal 48.
+- Exercise overlapping rail and shipping services beside a border label. The markers share no upload throttle with terrain. A leader should point back to the terminal when its button shifts. The terminal test uses a 390 × 844 browser with touch emulation. Validate motion on physical Android separately.
+- World defaults to 4% elevation. The Height control changes elevation and Geometry changes the terrain refinement budget. The sunlight preview changes the light direction only. Real-time weather, clocks and travel durations stay independent.
+- The 7 × 7 atlas packs 258-pixel padded tiles into an 1806-pixel square. Keep all six texture lookups aligned. The offline file remains self-contained. The separate atlas-ii-visuals on-demand build needs an HTTP server.
