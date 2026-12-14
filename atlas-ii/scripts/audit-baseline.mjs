@@ -1,0 +1,34 @@
+// Run from any directory in a checkout: node atlas-ii/scripts/audit-baseline.mjs
+// Source contract only; this is not browser acceptance.
+import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=fileURLToPath(new URL('../../',import.meta.url));
+const BASE='b81f3683dfff7ad1d0cd38869144e365e1982964';
+const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8',maxBuffer:32*1024*1024}).trim();
+const original=git('show',BASE+':index.html');
+const current=readFileSync(resolve(root,'index.html'),'utf8');
+const match=original.match(/const TILE_URLS=(\[[\s\S]*?\]);/);
+assert(match,'Legacy tile array missing');
+const tiles=JSON.parse(match[1].replace(/window\.__rfAtlasImages\[(\d+)\]/g,'"$1"'));
+assert.equal(tiles.length,2560);
+assert(tiles.every(x=>/^\d+$/.test(x)||x.startsWith('data:image/webp;base64,')));
+assert.match(original,/const RELIEF=\{"verts":61442,"triangles":122880/);
+assert.match(original,/function parentKey\(key\)/);
+assert.match(original,/function detailWeight\(key\)/);
+assert.match(original,/function streamFrame\(/);
+assert.match(original,/function renderScale\(/);
+assert.match(original,/function cloudPass\(/);
+assert.match(original,/function surveyPickRay\(/);
+assert.match(original,/function rfAtlasRPC\(/);
+assert.match(original,/function rfWorldReady\(/);
+assert.equal(current.trimEnd(),original.trimEnd(),'Baseline index changed; review explicitly');
+const changed=git('diff','--name-only',BASE,'HEAD').split('\n').filter(Boolean);
+const unexpected=changed.filter(p=>!p.startsWith('atlas-ii/')&&!p.startsWith('.github/workflows/atlas-acceptance'));
+assert.deepEqual(unexpected,[],'Unexpected committed changes outside the development laboratory');
+const working=git('status','--porcelain','--untracked-files=all');
+const dirty=working.split('\n').filter(Boolean).filter(line=>!line.slice(3).startsWith('atlas-ii/')&&!line.slice(3).startsWith('.github/workflows/atlas-acceptance'));
+assert.deepEqual(dirty,[],'Unexpected working-tree changes outside the laboratory');
+console.log(JSON.stringify({baseline:BASE,originalTiles:{overview:3,regional8K:512,regional16K:2048,regionalTotal:tiles.length,external:tiles.filter(x=>/^\d+$/.test(x)).length,inline:tiles.filter(x=>x.startsWith('data:')).length},reliefTriangles:122880,protectedRoot:'unchanged',sourceContract:'pass',browserAcceptance:'not tested by this script'},null,2));
