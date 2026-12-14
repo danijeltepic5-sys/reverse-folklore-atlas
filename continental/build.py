@@ -68,6 +68,13 @@ patch("if(isAuto){p.cloudOpacity='0.7';p.waterIdle=false;}","if(isAuto){p.cloudO
 patch("function steadyInspect(){clearNavigation();targetZoom=zoom;zoomVelocity=0;$('spin').checked=true;pauseSpin();}","function steadyInspect(){clearNavigation();targetZoom=zoom;zoomVelocity=0;pauseSpin();}")
 patch("targetZoom=8;$('spin').checked=true;$('civ-show')","targetZoom=8;$('civ-show')")
 patch("targetZoom=8;$('spin').checked=true;atlasHide();","targetZoom=8;atlasHide();")
+# Match the sphere and terrain shaders. Keep the terminator, lift dark midtones with cool reflected light.
+marker='// Emissive amber settlements on the dark hemisphere; fade at street/terrain scale.'
+assert s.count(marker)==2
+s=s.replace(marker,"""float lunar=(1.-sunlight)*(.55+.45*fxA.w);
+ col+=lunar*(sqrt(max(col,vec3(0.)))*vec3(.45,.52,.60)+vec3(.018,.03,.052));
+ """+marker)
+patch("$('passage-eta').textContent=s.status===","$('passage-eta').textContent=window.ctFocus?'Preview · '+Math.max(0,Math.ceil((j.eta-Date.now())/1000))+'s':s.status===")
 for i in (1,2,3):
  name='iae-assets-%d.js'%i
  data=(base/name).read_text()
