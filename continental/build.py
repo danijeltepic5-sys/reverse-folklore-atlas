@@ -122,6 +122,9 @@ patch('const radius=a.radius||1,desired=spherePoint(x*w/(r*radius),y*h/(r*radius
 let desired=spherePoint(x*w/(r*radius),y*h/(r*radius),lensAtTarget);
 if(!desired&&a.terminal){for(let k=.9;k>=0&&!desired;k-=.1)desired=spherePoint(k*x*w/(r*radius),k*y*h/(r*radius),lensAtTarget);}""")
 
+patch('if(!coords)continue;if(row.strength!==civFrame.strength)',"if(!coords)continue;if(self&&window.ctShip&&s?.journey?.mode==='ship'){row.surface=window.ctShip;row.strength=civFrame.strength;}else if(row.strength!==civFrame.strength)")
+patch("p[0].toFixed(1)}px,${(p[1]-offset).toFixed(1)", "p[0].toFixed(2)}px,${(p[1]-offset).toFixed(2)")
+patch("$('passage-fill').style.width=pct+'%';","$('passage-fill').style.transform='scaleX('+(pct/100)+')';")
 for i in (1,2,3):
  name='iae-assets-%d.js'%i
  data=(base/name).read_text()
