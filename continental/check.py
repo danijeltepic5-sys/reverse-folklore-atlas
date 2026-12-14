@@ -15,17 +15,9 @@ app=Path('Imperial-Atlas-Continental.html').resolve()
 report={'file':hashlib.sha256(app.read_bytes()).hexdigest()}
 with sync_playwright() as p:
  browser=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
- live=browser.new_page(viewport={'width':1240,'height':770})
- try:
-  response=live.goto('https://danijeltepic5-sys.github.io/reverse-folklore-atlas/?shared=1&embed=stage&v=3',wait_until='domcontentloaded',timeout=60000)
-  report['public']=[live.title(),response.status,live.url]
-  live.wait_for_timeout(6800)
-  live.screenshot(path=out/'public.png')
- except Exception as e:report['publicError']=str(e)[:200]
- finally:live.close()
  for name,w,h in [('desktop',1280,800),('mobile',390,844)]:
   m=name=='mobile';page=browser.new_page(viewport={'width':w,'height':h},has_touch=m,is_mobile=m)
-  page.set_default_timeout(45000)
+  page.set_default_timeout(40000)
   page.route('https://**',lambda r:r.abort())
   res={'errors':[]};report[name]=res
   page.on('pageerror',lambda e:res['errors'].append(str(e)[:250]))
@@ -106,10 +98,27 @@ with sync_playwright() as p:
    assert res['route']['mode']=='ship' and res['route']['to'] is not None
    res['drawer']=page.evaluate('''()=>{const q=id=>document.getElementById(id).getBoundingClientRect(),b=q('transport-popup'),c=q('cv'),s=dispatchState(),p=s.points.find(x=>x.id===48);return {top:b.top-c.top,left:b.left-c.left,width:b.width,height:b.height,x:p?.x,y:p?.y,covered:p&&p.x>=b.left-c.left&&p.x<=b.right-c.left&&p.y>=b.top-c.top&&p.y<=b.bottom-c.top}}''')
    assert res['drawer']['covered']==False
+   assert res['drawer']['width'] < w*.95
+   if m:
+    assert res['drawer']['height']<h*.34
+    page.set_viewport_size({'width':780,'height':360})
+    save('landscape',1700)
+    res['side']=page.locator('#transport-popup').bounding_box()
+    assert res['side']['x']>360 and res['side']['height']<320
+    page.set_viewport_size({'width':w,'height':h})
+    page.wait_for_timeout(1150)
+   else:assert res['drawer']['left']>w*.5
    click('#ct-office-begin')
    page.wait_for_function("()=>+document.querySelector('#passage-track').getAttribute('aria-valuenow')>0")
    save('departure')
    res['sailing']=page.evaluate('ctReadout()')
+   res['pinSamples']=page.evaluate("""()=>new Promise(resolve=>{
+    const samples=[];function step(){
+     if(window.ctShip)samples.push(ctShip.slice());
+     if(samples.length>=6||document.getElementById('passage-progress').hidden)resolve(samples);else requestAnimationFrame(step)
+    }step();setTimeout(()=>resolve(samples),3500)
+   })""")
+   assert len(res['pinSamples'])>=2 and res['pinSamples'][0]!=res['pinSamples'][-1]
    click('#ct-world')
    save('observatory')
    res['underway']=page.evaluate('ctReadout()')
