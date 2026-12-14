@@ -128,6 +128,12 @@ function officeOpen(site,kind,origin=null){
  if(kind==='station')$('office-title').textContent=site.name.replace(/ railway station$/i,'');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches||!$('motion').checked;
  dispatch.pending=true;
+ if(kind==='station'&&officePlans[0]?.legs){
+  $('office-title').textContent=root.name;
+  $('office-kicker').textContent='Through ticket';
+  $('office-routes').querySelector('.office-route').click();
+  return;
+ }
  if(pos){
   const narrow=matchMedia('(orientation:portrait) and (max-width:1023px)').matches;
   const z=Math.max(zoom,8.7);
@@ -159,10 +165,10 @@ function officeClose(){
  $('view').classList.remove('dispatch-open');request();
 }
 function dispatchMetal(c,w,h){
- const x=w*(.5+.42*fxLight[0]),y=h*(.5-.42*fxLight[1]);
+ const x=w*(.5+.36*fxLight[0]),y=h*(.5-.36*fxLight[1]);
  const shine=c.createRadialGradient(x,y,0,x,y,Math.max(w,h)*.76);
  const daylight=!$('terminator').checked||fxLight[2]>0;
- const colors=daylight?['#fffbd8','#e3c98f','#aa804b','#fff7d2','#977044']:['#f8edc9','#c6b08e','#887550','#eed7a4','#736758'];
+ const colors=daylight?['#fff2c3','#c2a574','#84663e','#ecd6a1','#816341']:['#ebd6a5','#9a8562','#6f583f','#bea982','#544735'];
  [0,.16,.4,.55,1].forEach((k,i)=>shine.addColorStop(k,colors[i]));return shine;
 }
 function RF25_project(r,f,direction){
@@ -186,16 +192,18 @@ function dispatchService(from,to,mode){
  if(mode==='foot'||mode==='carriage'){
   const end=civLocation(to);if(!end)return false;
   officeOpen(end,'land',from);
-  const i=officePlans.findIndex(p=>p.mode===mode&&p.to.id===to);
+  if(officePlans[0]?.legs)return true;
+ const i=officePlans.findIndex(p=>p.mode===mode&&p.to.id===to);
   if(i>=0)$('office-routes').querySelectorAll('.office-route')[i]?.click();
   return true;
  }
  const kind={railway:'station',ship:'port',portal:'portal'}[mode];
  if(!kind)return false;
- const hub=dispatchIndex().find(a=>a.x.id===from);
+ const hub=dispatchIndex().find(a=>a.x.id===(kind==='station'&&RF2_actual()!==from?to:from));
  const site=hub?.sites.find(a=>a.kind===kind);
  if(!site)return false;
  dispatchSelect(site,[hub]);
+ if(officePlans[0]?.legs)return true;
  const i=officePlans.findIndex(p=>p.mode===mode&&p.to.id===to);
  if(i>=0){
   const b=$('office-routes').querySelectorAll('.office-route')[i];
@@ -208,11 +216,11 @@ function dispatchService(from,to,mode){
 // Trial rotations use a private basis. Only the winning anchor drives the camera.
 function framePassage(focus=RF23_view()){
  const strength=$('relief').checked?Number($('strength').value):0;
- const route=RF22_routes(strength,focus).find(r=>RF23_emphasis(r,focus)===2);
+ const route={samples:tripSamples(focus,strength)};
  if(!route?.samples.length)return;
  const w=cv.clientWidth,h=cv.clientHeight,d=Math.min(w,h);
  const drawer=$('transport-popup'),tray=matchMedia('(orientation:portrait) and (max-width:1023px)').matches;
- let L=0,R=w,T=w<760?42:8,B=h;
+ let L=0,R=w,T=8,B=h;
  if(!drawer.hidden){if(tray)B-=drawer.offsetHeight;else R-=drawer.offsetWidth}
  else if(!$('rf2-ticket').hidden){
   const box=$('rf2-ticket').getBoundingClientRect(),screen=cv.getBoundingClientRect();
@@ -275,3 +283,39 @@ window.addEventListener('resize',()=>{
  clearTimeout(routeResize);
  routeResize=setTimeout(()=>{if(officeShown&&officeSelected!==''&&!dragging)framePassage()},160);
 });
+function throughTickets(from,to){
+ const end=civLocation(to);
+ return dispatch.network.plans(from,to).map((trip,i)=>{
+  const legs=trip.path,gate=legs.some(e=>e.mode==='portal'),sea=legs.some(e=>e.mode==='ship');
+  const title=gate?'Via portal':sea?'Rail & sea':legs.length===1?'Direct train':'Through train';
+  return {id:'through-'+from+'-'+to+'-'+i,mode:legs[0].mode,legs,fromId:from,to:end,name:title+' · '+legs.length+(legs.length===1?' leg':' legs'),distanceKm:trip.km,hours:trip.minutes/60,minutes:trip.minutes,fare:trip.fare,live:false,board:false};
+ });
+}
+function legMatch(r,focus){
+ return !r.chartOnly&&focus.legs?.find(e=>e.mode===r.mode&&((e.from===r.a&&e.to===r.b)||(e.to===r.a&&e.from===r.b)));
+}
+function tripSamples(focus,strength){
+ const all=RF22_routes(strength,focus);
+ const out=[];
+ for(const e of focus.legs||[focus]){
+  const r=all.find(r=>!r.chartOnly&&r.mode===e.mode&&((r.a===e.from&&r.b===e.to)||(r.b===e.from&&r.a===e.to)));
+  if(r)out.push(...(r.a===e.from?r.samples:r.samples.slice().reverse()));
+ }
+ return out;
+}
+function ticketLedger(p){
+ const panel=$('office-routes'),status=$('office-status');
+ $('dispatch-ledger')?.remove();panel.hidden=false;
+ if(!p?.legs)return;
+ const box=document.createElement('div');box.id='dispatch-ledger';box.hidden=true;
+ box.setAttribute('aria-label','Journey breakdown');
+ for(const e of p.legs){
+  const row=document.createElement('div');
+  row.append(destNode('strong','',civLocation(e.from).name+' → '+civLocation(e.to).name),destNode('small','',trNames[e.mode]+' · '+Math.round(e.km).toLocaleString()+' km · '+trDuration(e.minutes/60)),destNode('b','',e.fare.toLocaleString()+' S'));
+  box.append(row);
+ }
+ panel.after(box);
+ const button=destNode('button','', 'Breakdown ▾');button.type='button';button.id='dispatch-details';
+ status.replaceChildren(document.createTextNode('From '+civLocation(p.fromId).name+' · '+p.fare.toLocaleString()+' S  '),button);
+ button.onclick=()=>{box.hidden=!box.hidden;panel.hidden=!box.hidden;button.textContent=box.hidden?'Breakdown ▾':'Tickets ▴';button.setAttribute('aria-expanded',String(!box.hidden))};
+}

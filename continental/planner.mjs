@@ -2,7 +2,7 @@
 export const modes={railway:'Rail',ship:'Ship',foot:'Walk',carriage:'Carriage',portal:'Portal'};
 export function timetable(data){
  const names=new Map(data.sites),adj=new Map([...names.keys()].map(id=>[id,[]]));
- if(names.size!==179||data.offers.length!==481)throw Error('Incomplete continental timetable');
+ if(names.size!==179||![444,481].includes(data.offers.length))throw Error('Incomplete continental timetable');
  for(const [a,b,mode,minutes,fare,km] of data.offers){
   if(!adj.has(a)||!adj.has(b)||a===b||!Object.hasOwn(modes,mode)||![minutes,fare,km].every(x=>Number.isFinite(x)&&x>=0)||!minutes)throw Error('Invalid connection');
   for(const [from,to] of [[a,b],[b,a]])adj.get(from).push({from,to,mode,minutes,fare,km});
@@ -26,4 +26,34 @@ export function journeys(net,start,by='minutes',allowed=Object.keys(modes)){
   }
  }
  best.delete(start);return best;
+}
+
+// Replace each express overlay by its consecutive stopping sections.
+export function stopNetwork(routes,sites){
+ const rail=routes.filter(r=>r.mode==='railway'),main=new Set(rail.filter(r=>r.render!==false).flatMap(r=>[r.a,r.b]));
+ const links=new Map(),pair=(a,b)=>Math.min(a,b)+'/'+Math.max(a,b),skip=new Set();
+ for(const r of rail.filter(r=>r.render===false)){
+  for(const [a,b] of [[r.a,r.b],[r.b,r.a]]){
+   if(!links.has(a))links.set(a,[]);
+   links.get(a).push(b);
+  }
+ }
+ for(const a of main)for(const first of links.get(a)||[]){
+  let last=a,b=first,n=0;
+  while(!main.has(b)){
+   const row=links.get(b);
+   if(row?.length!==2||++n>links.size)throw Error('Invalid station chain');
+   [last,b]=[b,row.find(x=>x!==last)];
+  }
+  skip.add(pair(a,b));
+ }
+ const bypass=r=>r.mode==='railway'&&skip.has(pair(r.a,r.b));
+ const services=routes.filter(r=>!bypass(r));
+ const net=timetable({sites,offers:services.map(r=>[r.a,r.b,r.mode,r.minutes,r.fare,r.km])});
+ const cache=new Map();
+ function plans(from,to){
+  if(!cache.has(from))cache.set(from,[journeys(net,from,'minutes',['railway','ship','portal']),journeys(net,from,'minutes',['railway','ship'])]);
+  return cache.get(from).map(m=>m.get(to)).filter((x,i,a)=>x&&(!i||a[0].path.some(e=>e.mode==='portal')));
+ }
+ return {net,bypass,services,plans};
 }

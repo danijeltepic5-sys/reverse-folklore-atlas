@@ -1,6 +1,6 @@
 // Browse through the native ticket office. Leave purchase and travel state untouched.
 function continentalPlan(ticket){
- const net=timetable({sites:RF2_WORLD.locations.filter(x=>!x.parent).map(x=>[x.id,x.name]),offers:RF2_ROUTES.map(r=>[r.a,r.b,r.mode,r.minutes,r.fare,r.km])});
+ const net=dispatch.network.net;
  const block=RF2_node('details','ct-plan'),title=RF2_node('summary','','Plan a connecting journey');
  const dest=RF2_node('select','rf2-select'),policy=RF2_node('select','rf2-select'),out=RF2_node('div','ct-itinerary');
  dest.setAttribute('aria-label','Final destination');policy.setAttribute('aria-label','Route preference');
@@ -22,7 +22,7 @@ function continentalPlan(ticket){
    row.append(RF2_node('small','',modes[e.mode]+' · '+time(e.minutes)+' · '+e.fare.toLocaleString('en-US')+' S'));
    out.append(row);
   }
-  out.append(RF2_node('small','','Select a leg to locate its arrival. Estimates exclude waits. Each service is ticketed separately.'));
+  out.append(RF2_node('small','','Select a leg to locate its arrival. Estimates exclude waits. Choose a station on the map for a through ticket.'));
  }
  block.append(title,dest,policy,label,out);ticket.insertBefore(block,$('rf2-options'));
  block.ontoggle=draw;block.onchange=draw;ticket.querySelector('[aria-label="Departure"]').addEventListener('change',draw);

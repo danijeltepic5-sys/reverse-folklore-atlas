@@ -109,3 +109,11 @@
  #iae-lab #view #transport-popup #office-routes .office-route{padding:4px 6px;min-height:41px}
 }
 #iae-lab #view #transport-popup[data-kind=portal] #office-close{border-radius:50%!important;box-sizing:border-box;min-height:0;min-width:0;padding:0;display:grid;place-items:center;line-height:1!important}
+#iae-lab #view #transport-popup :is(#office-routes,#dispatch-ledger)[hidden]{display:none!important}
+#iae-lab #view #dispatch-ledger{overflow-y:auto;flex:1 1 0;min-height:54px;background:#26150cd9;color:#ffe8be;padding:3px 9px;border-radius:6px;overscroll-behavior:contain;font:13px Georgia}
+#iae-lab #dispatch-ledger div{display:grid;grid-template-columns:1fr auto;gap:2px 5px;padding:6px 0;border-bottom:1px solid #dabc7c66}
+#iae-lab #dispatch-ledger b{grid-column:2;grid-row:1/3;align-self:center}
+#iae-lab #view #transport-popup #dispatch-details{display:inline;width:auto;min-height:0;padding:2px 6px;margin:0;border-radius:5px;background:#4b2816;color:#ffedc0;font:bold 12px Georgia}
+#iae-lab #view #ct-panel .rf2-mobile{position:static!important;transform:none!important;translate:none!important;justify-content:space-between;gap:4px;margin:8px 0}
+#iae-lab #view #ct-panel .rf2-mobile button{flex:1;min-height:36px}
+#iae-lab #view #passage-progress:not([hidden]){top:8px}

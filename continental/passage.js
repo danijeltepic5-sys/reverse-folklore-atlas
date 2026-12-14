@@ -9,6 +9,11 @@
  <label>Height<select id="ct-height"></select></label><label>Geometry<select id="ct-lod"></select></label>
  <label>Sunlight<select id="ct-sun"><option value="0">Real time</option><option value="6">Preview +6 h</option><option value="12">Preview +12 h</option><option value="18">Preview +18 h</option></select></label><div id="ct-switches"></div><small id="ct-stats"></small></section>`;
  view.append(dock);
+ const nav=view.querySelector('.rf2-mobile');
+ if(nav){
+  $('ct-panel').querySelector('strong').after(nav);
+  nav.addEventListener('click',()=>panel(false));
+ }
  const origin=political.locations.find(x=>x.source==='f8'&&!x.parent)||civLocation(1);
  let current=trSite(origin),trip=null,follow=false,auto=true,grid='auto';
  travelActor={account:900000001,character:'You'};
@@ -36,11 +41,8 @@
  function seaPoint(now){
   const strength=$('relief').checked?Number($('strength').value):0;
   if(!sea||sea.trip!==trip||sea.strength!==strength){
-   const r=RF22_routes(strength,window.ctFocus).find(r=>r.mode==='ship'&&!r.chartOnly&&
-    ((r.a===trip.from.id&&r.b===trip.to.id)||(r.b===trip.from.id&&r.a===trip.to.id)));
-   if(!r||r.samples.length<2)return null;
-   const pts=r.samples.map(q=>q.visual);
-   if(r.a!==trip.from.id)pts.reverse();
+   const pts=tripSamples({from:trip.from.id,to:trip.to.id,mode:trip.mode},strength).map(q=>q.visual);
+   if(pts.length<2)return null;
    const lens=[0];
    for(let i=1;i<pts.length;i++)lens.push(lens[i-1]+trKm(pts[i-1],pts[i]));
    sea={trip,strength,pts,lens};
@@ -54,11 +56,11 @@
  }
  function glide(){
   pinFrame=0;
-  if(!trip||trip.mode!=='ship'||document.hidden)return;
+  if(!trip||!['ship','railway'].includes(trip.mode)||document.hidden)return;
   if(follow&&!officeSite&&!destinationId&&!surveyOpen&&!cityCurrent){request();return}
   if(!cityCurrent&&!surveyOpen&&civFrame){
    window.ctShip=seaPoint(Date.now());
-   const pin=$('travel-pin').querySelector('.living-pin[data-mode="ship"]');
+   const pin=$('travel-pin').querySelector('.living-pin[data-mode="ship"],.living-pin[data-mode="railway"]');
    const p=window.ctShip&&civProject(window.ctShip,civFrame);
    if(pin){
     const on=p&&p[0]>=0&&p[1]>=0&&p[0]<=civFrame.cw&&p[1]<=civFrame.ch;
@@ -68,11 +70,11 @@
   }
   pinFrame=requestAnimationFrame(glide);
  }
- function startGlide(){if(trip?.mode==='ship'&&!pinFrame&&!document.hidden)pinFrame=requestAnimationFrame(glide)}
+ function startGlide(){if(['ship','railway'].includes(trip?.mode)&&!pinFrame&&!document.hidden)pinFrame=requestAnimationFrame(glide)}
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){startGlide();request()}});
 
  window.ctFrame=()=>{
-  if(trip?.mode==='ship'){
+  if(['ship','railway'].includes(trip?.mode)){
    window.ctShip=seaPoint(Date.now());
    if(follow&&!officeSite&&!destinationId&&!surveyOpen&&!cityCurrent)request();
    else startGlide();
@@ -139,10 +141,16 @@
  $('ct-locate').onclick=locate;
  function refresh(){
   invalidate();trRender();request();
-  $('ct-locate').textContent=trip?'◈ Follow '+trip.to.name:'◈ '+current.name;
+  $('ct-locate').textContent=trip?'◈ Follow '+trip.stages.at(-1).to.name:'◈ '+current.name;
   $('ct-locate').setAttribute('aria-label',trip?'Follow journey':'Locate preview traveller in '+current.name);
  }
  function quote(q,from){
+  if(q.legs){
+   const stages=q.legs.map(e=>quote({mode:e.mode,to:{id:e.to}},e.from));
+   if(stages.includes(null))return null;
+   const hours=stages.reduce((sum,j)=>sum+j.hours*j.weather.factor,0);
+   return {...stages[0],to:stages.at(-1).to,legs:q.legs,stages,hours:q.hours,weather:{factor:hours/q.hours}};
+  }
   const r=RF2_ROUTES.find(r=>r.mode===q.mode&&((r.a===from&&r.b===q.to.id)||(r.b===from&&r.a===q.to.id)));
   if(!r)return null;
   let path=RF23_VISUAL[RF23_key(r)]||r.geoPath;
@@ -153,9 +161,15 @@
  }
  function depart(j){
   if(trip)return;
-  current=j.from;const at=Date.now();
-  trip={...j,id:'preview-'+at,at,eta:at+Math.round(45000*j.weather.factor)};
-  window.ctFocus={from:j.from.id,to:j.to.id,mode:j.mode,maritime:j.mode==='ship'};
+  current=j.from;const at=Date.now(),stages=j.stages||[j];
+  const weights=stages.map(s=>Math.max(.025,s.hours*s.weather.factor)),total=weights.reduce((a,b)=>a+b,0);
+  const duration=Math.round(45000*j.weather.factor);
+  let cursor=at;
+  for(const stage of stages){
+   stage.at=cursor;cursor+=duration*weights.shift()/total;stage.eta=cursor;
+  }
+  window.ctFocus={from:j.from.id,to:j.to.id,mode:j.mode,maritime:j.mode==='ship',legs:j.legs};
+  trip={...stages[0],id:'preview-'+at,stages,index:0,finish:cursor};
   refresh();panel(false);RF26_closeTicket();officeClose();destinationClose();follow=false;framePassage(window.ctFocus);startGlide();
  }
  function controls(id,status,get){
@@ -175,19 +189,24 @@
  $('ct-office-begin').before(foot);foot.append($('ct-office-begin'),$('office-post'));
  const tickets=controls('rf2-buy','rf2-live-status',()=>[RF2_liveSelected,RF2_from]);
  const validate=officeValidate,render=RF2_renderRoutes;
- officeValidate=function(){validate();office()};
+ officeValidate=function(){validate();office();ticketLedger(officeSelected!==''?officePlans[Number(officeSelected)]:null)};
  RF2_renderRoutes=function(){render();tickets()};
  refresh();report();
  setInterval(()=>{
   if(trip){
    trStateTick=-1;
+   while(Date.now()>=trip.eta&&trip.index+1<trip.stages.length){
+    const index=trip.index+1;current=trip.to;
+    trip={...trip,...trip.stages[index],index};sea=null;window.ctShip=null;
+    invalidate();refresh();startGlide();
+   }
    if(Date.now()>=trip.eta){
     current=trip.to;trip=null;window.ctFocus=null;window.ctShip=null;sea=null;
     if(pinFrame)cancelAnimationFrame(pinFrame);pinFrame=0;const centre=follow;follow=false;
     refresh();if(centre)locate();if(officeSite)officePopulate();if(!$('rf2-ticket').hidden)RF2_renderRoutes();
    }else{
-    if(trip.mode!=='ship')steadyTick=-1;
-    passageUpdate(trState());if(trip.mode!=='ship')request();
+    if(!['ship','railway'].includes(trip.mode))steadyTick=-1;
+    passageUpdate(trState());if(!['ship','railway'].includes(trip.mode))request();
    }
   }
  },125);

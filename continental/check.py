@@ -49,7 +49,7 @@ with sync_playwright() as p:
    click('#ct-world')
    page.select_option('#ct-sun','0')
    click('#ct-world')
-   if m:click('.rf2-mobile button:text-is("Tickets")')
+   if m:click('#ct-world');click('.rf2-mobile button:text-is("Tickets")')
    else:click('#rf2-transport .rf2-primary')
    click('.ct-plan summary')
    page.select_option('.ct-plan select[aria-label="Final destination"]','21')
@@ -59,11 +59,13 @@ with sync_playwright() as p:
    page.select_option('select[aria-label="Transport class"]','railway')
    click('.rf2-route-row:visible')
    page.wait_for_function("()=>dispatchState().open&&dispatchState().kind==='station'",timeout=90000)
-   save('quote',3500)
+   assert page.locator('#office-routes .office-route').count()==4
+   page.wait_for_function('()=>Math.abs(__atlasReadState().zoom-__atlasReadState().targetZoom)<.0001',timeout=90000)
+   save('quote',800)
    assert page.locator('#ct-office-begin').is_enabled()
    assert page.locator('#office-routes .office-route[aria-pressed=true]').count()==1
    click('#office-close')
-   if m:click('.rf2-mobile button:text-is("Realms")')
+   if m:click('#ct-world');click('.rf2-mobile button:text-is("Realms")')
    click('#rf2-realms .rf2-realm')
    page.wait_for_function('()=>Math.abs(window.__atlasReadState().zoom-8)<.001',timeout=90000)
    save('londra',3200)
@@ -84,6 +86,10 @@ with sync_playwright() as p:
    click('#dispatch-nav button:text-is("Rail")')
    settled('station')
    save('station')
+   assert page.locator('#dispatch-details').is_visible()
+   click('#dispatch-details')
+   save('breakdown')
+   click('#dispatch-details')
    click('#dispatch-nav button:text-is("Registers")')
    save('registers',1500)
    assert page.locator('#destination-card').is_visible()
@@ -156,6 +162,24 @@ with sync_playwright() as p:
    page.mouse.up()
    page.wait_for_timeout(500)
    res['afterPan']=page.evaluate("dispatchState().counts")
+   if m:
+    click('#ct-world')
+    click('.rf2-mobile button:text-is("Tickets")')
+    page.select_option('select[aria-label="Departure"]','20')
+    page.select_option('select[aria-label="Transport class"]','railway')
+    click('.rf2-route-row:visible')
+    settled('station')
+    page.wait_for_function('()=>Math.abs(__atlasReadState().zoom-__atlasReadState().targetZoom)<.0001',timeout=90000)
+    save('through')
+    click('#dispatch-details')
+    save('ledger')
+    assert page.locator('#dispatch-ledger div').count()>1
+    last=page.evaluate('__atlasReadState().routeFocus.to')
+    click('#ct-office-begin')
+    page.wait_for_timeout(1300)
+    page.evaluate("()=>{let t=Date.now();Date.now=()=>t+120000}")
+    page.wait_for_function("()=>document.querySelector('#passage-progress').hidden")
+    assert page.evaluate('ctPosition()')==last
    assert not res['errors'],res['errors']
   except Exception:
    res['failure']=traceback.format_exc()[-850:]

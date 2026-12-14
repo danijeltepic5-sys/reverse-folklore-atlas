@@ -131,6 +131,49 @@ patch("RF2_liveSelected=q;RF2_notice='';RF2_renderRoutes();request();","RF2_live
 patch("const spinning=$('spin').checked","const spinning=!window.ctFocus&&!RF2_liveSelected&&$('spin').checked")
 patch("stroke(rails,'rgba(37,27,20,.82)'","c.save();c.globalAlpha=.32+.68*smooth(clamp((zoom-1)/1.5,0,1));stroke(rails,'rgba(37,27,20,.82)'")
 patch("else stroke(rails,metal,1.28);","else stroke(rails,metal,.82+.46*smooth(clamp((zoom-1)/1.5,0,1)));c.restore();")
+patch("continentalPlan($('rf2-ticket'));","""dispatch.network=stopNetwork(RF2_ROUTES,RF2_WORLD.locations.filter(x=>!x.parent).map(x=>[x.id,x.name]));
+continentalPlan($('rf2-ticket'));""")
+patch("function RF23_emphasis(r,focus){","""function RF23_emphasis(r,focus){
+ if(dispatch.network?.bypass(r))return 0;
+ if(focus.legs)return legMatch(r,focus)?2:r.mode==='railway'?1:0;""")
+patch("return selected?2:r.render===false?0:1;","return selected?2:1;")
+patch("function RF25_direction(r,focus){return focus.from===r.b?-1:1;}", "function RF25_direction(r,focus){return (legMatch(r,focus)?.from??focus.from)===r.b?-1:1;}")
+patch("if(officeKind==='land')return p?", "if(p?.legs)return {from:p.fromId,to:p.to.id,mode:p.mode,legs:p.legs};if(officeKind==='land')return p?")
+patch("const modes=kind==='land'?","""if(kind==='station'&&current&&current!==root.id&&!rfEmbedded)return throughTickets(current,root.id);
+ const modes=kind==='land'?""")
+patch("for(const q of RF2_ROUTES){\n  if(!modes.includes(q.mode))","for(const q of dispatch.network.services){\n  if(!modes.includes(q.mode))")
+patch("server.map(q=>({...q,live:true})):RF2_ROUTES.filter","server.map(q=>({...q,live:true})):dispatch.network.services.filter")
+patch("if(!level||(r.mode==='ship'","if(!level||level!==2&&((r.mode==='ship'")
+patch("!RF2_FLAGS.portal))continue;\n  const name=r.chartOnly","!RF2_FLAGS.portal)))continue;\n  const name=r.chartOnly")
+patch("window.ctShip&&s?.journey?.mode==='ship'","window.ctShip&&['railway','ship'].includes(s?.journey?.mode)")
+patch("const pct=Math.max(0,Math.min(100,s.progress*100));","""const pct=Math.max(0,Math.min(100,j.stages?100*(Date.now()-j.stages[0].at)/(j.finish-j.stages[0].at):s.progress*100));""")
+patch("(j.eta-Date.now())/1000","((j.finish||j.eta)-Date.now())/1000")
+patch("(trNames[j.mode]||'Journey')+' · '+Math.floor(pct)","(trNames[j.mode]||'Journey')+(j.stages?.length>1?' '+(j.index+1)+'/'+j.stages.length:'')+' · '+Math.floor(pct)")
+# Thin, continuous foil at globe scale. No moving dots until local scale.
+patch("c.globalAlpha=.32+.68*smooth(clamp((zoom-1)/1.5,0,1));","c.globalAlpha=.55+.45*smooth(clamp((zoom-1)/1.5,0,1));if(zoom>1.45)")
+patch("ink(flows.railway,'rgba(255,220,146,.38)'","if(zoom>2.5){ink(flows.railway,'rgba(255,220,146,.38)'")
+patch(".65,54,10,true);",".65,54,10,true);}")
+patch("zoom<1.7?1:row.minor","zoom<1.7?.74:row.minor")
+# A single bounded clock for route framing and zoom. Zoom out on long transfers.
+patch("function advanceZoom(dt){","""function advanceZoom(dt){
+ const a=zoomAnchor;
+ if(a?.terminal&&a.flightStart!=null){
+  if(!a.origin){
+   a.origin=basis.slice();a.elapsed=0;
+   const v=toView(a.world,basis),g=spherePoint(0,0)||[0,0,1];
+   const arc=Math.acos(clamp(v.reduce((sum,x,i)=>sum+x*g[i],0),-1,1));
+   a.duration=940+Math.min(820,arc*550+Math.abs(a.end-a.start)*135);
+   a.pull=Math.max(0,Math.min(a.start,a.end)-Math.log(Math.max(1,1.7/Math.max(.01,arc))));
+  }
+  a.elapsed+=clamp(dt,0,45);
+  const u=clamp(a.elapsed/a.duration,0,1),s=cameraSmoother(u);
+  a.progress=s;
+  zoom=u===1?targetZoom:Math.exp(a.start+(a.end-a.start)*s-a.pull*4*s*(1-s));
+  zoomVelocity=0;request();return;
+ }""")
+patch("const s=smooth(clamp((performance.now()-a.flightStart)/650,0,1));","""const s=a.terminal?(a.progress||0):smooth(clamp((performance.now()-a.flightStart)/650,0,1));""")
+patch("gain=clamp((s-a.flightGain)","if(a.origin){basis.set(a.origin);gain=s}else gain=clamp((s-a.flightGain)")
+
 for i in (1,2,3):
  name='iae-assets-%d.js'%i
  data=(base/name).read_text()
