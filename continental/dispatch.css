@@ -36,8 +36,6 @@
 #iae-lab #view #transport-popup #office-post[hidden],#iae-lab #office-message:empty{display:none!important}
 @keyframes drawer-run{0%{transform:translate(var(--dx),var(--dy));animation-timing-function:cubic-bezier(.18,.62,.36,1)}68%{transform:translate(var(--kick),var(--lift))}80%{transform:translate(calc(var(--kick)*-.52),calc(var(--lift)*-.52))}91%{transform:translate(calc(var(--kick)*.22),calc(var(--lift)*.22))}100%{transform:none}}
 @keyframes astrolabe{to{transform:rotate(360deg)}}
-@media(max-width:839px){#iae-lab #view #transport-popup{--dx:0%;--dy:108%;--kick:0px;--lift:-9px;left:50%;right:auto;bottom:6px;top:auto;translate:-50% 0;width:min(96%,436px);height:min(490px,63%)}}
-@media(max-height:540px){#iae-lab #view #transport-popup{height:88%;width:min(94%,398px)}}
 @media(prefers-reduced-motion:reduce){#iae-lab #view #transport-popup,#iae-lab #view #transport-popup *{animation:none!important}}
 #iae-lab #view .dispatch-point[data-town]::after{content:attr(data-town);position:absolute;top:calc(50% + 13px);left:50%;translate:-50% 0;pointer-events:none;border-radius:2px;padding:2px 7px;white-space:nowrap;font:italic 13px Georgia,serif;color:#ffe7ba;background:linear-gradient(90deg,transparent,#061913df 14%,#061913df 86%,transparent);text-shadow:0 1px 2px #000}
 #iae-lab #view #transport-popup[data-kind=portal] #office-body{background:radial-gradient(ellipse at 95% 1%,#87425c55,transparent 52%),repeating-radial-gradient(circle at 82% 33%,transparent 0 44px,#e9adf21a 45px,transparent 46px 51px),linear-gradient(145deg,#2b193e,#43172e 66%,#24142b)}
@@ -45,3 +43,68 @@
 #iae-lab #dispatch-dial .pointer{animation:pressure 4s ease-in-out infinite;transform-origin:0 0}
 @keyframes pressure{0%,100%{transform:rotate(-6deg)}45%{transform:rotate(8deg)}52%{transform:rotate(5deg)}65%{transform:rotate(9deg)}}
 @media(max-width:410px){#iae-lab #dispatch-nav button,#iae-lab #dispatch-nav select{padding:7px 6px}}
+/* A narrow progress instrument over the globe, with the original metallic track. */
+#iae-lab #view #passage-progress:not([hidden]){
+ --ink:#fff0c9;--glaze:#462a12;--rim:#dbb272;--bed:#241708;
+ z-index:22;top:12px;width:min(390px,46%);box-sizing:border-box;
+ padding:7px 14px 6px;color:var(--ink);font:12px/1.16 Georgia,serif;
+ text-shadow:0 1px 3px #000;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--glaze) 85%,transparent) 9% 91%,transparent);
+ border:0;box-shadow:none;
+}
+#iae-lab #view #passage-progress[data-mode="ship"]:not([hidden]){--ink:#edf9ff;--rim:#abd6ef;--glaze:#102e4b;--bed:#0a192d;--metal:linear-gradient(90deg,#6998bf,#e2f2ff,#fff,#b1d6ea,#6998bf)}
+#iae-lab #view #passage-progress[data-mode="portal"]:not([hidden]){--ink:#f8e6ff;--glaze:#431633;--rim:#da9ade;--bed:#200f30;--metal:linear-gradient(90deg,#893c83,#cc93ed,#fce3ff,#ab78dc,#893c83)}
+#iae-lab #view #passage-progress:is([data-mode="foot"],[data-mode="carriage"]):not([hidden]){--ink:#f8efcc;--glaze:#183329;--rim:#9acbb3;--bed:#0e241d;--metal:linear-gradient(90deg,#569879,#c6ddab,#fff2c3,#94ba97,#569879)}
+#iae-lab #view #passage-endpoints{display:flex;align-items:center;gap:7px;font-size:13px;margin-bottom:4px}
+#iae-lab #view #passage-endpoints:before{content:"⟶";position:absolute;left:50%;transform:translateX(-50%);color:var(--rim)}
+#iae-lab #view #passage-endpoints span{max-width:46%;line-height:1.13;white-space:normal;overflow-wrap:anywhere}
+#iae-lab #view #passage-track{height:9px;padding:2px;box-sizing:border-box;box-shadow:0 2px 4px #000b,0 0 0 1px #150f09}
+#iae-lab #view #passage-well{background:var(--bed)}
+#iae-lab #view #passage-fill{width:100%;transform-origin:0 50%;transition:transform .13s linear}
+#iae-lab #view #passage-weather{font-size:11px;margin-top:2px;color:var(--ink)}
+#iae-lab #view #passage-meta{margin-top:4px}
+#iae-lab #view #passage-percent{font-weight:600}
+#iae-lab #view .living-pin[data-mode=ship]{transition:none;will-change:transform}
+#iae-lab #view .living-pin[data-mode=ship] .living-face{box-shadow:0 0 0 1px #87c1db,0 2px 5px #03172b}
+#iae-lab #view .living-pin[data-mode=ship]:after{background:#c2efff}
+@media(max-width:840px),(max-height:480px){
+ #iae-lab #view #passage-progress:not([hidden]){top:43px;width:min(92%,390px);font-size:11px;padding:6px 13px}
+ #iae-lab #view #passage-endpoints{font-size:12px}
+}
+/* Landscape compartment, portrait ticket tray. */
+#iae-lab #view #transport-popup{right:0;left:auto;top:50%;bottom:auto;translate:0 -50%;width:clamp(268px,34vw,348px);height:min(74%,444px);max-width:63%;border-radius:12px 0 0 12px}
+#iae-lab #view #transport-popup #office-body{padding:10px 11px 8px;gap:5px}
+#iae-lab #view #transport-popup #dispatch-head{padding:1px 35px 4px 0;gap:8px}
+#iae-lab #view #transport-popup #dispatch-dial{flex-basis:40px;height:40px}
+#iae-lab #view #transport-popup #office-title{font-size:16px}
+#iae-lab #view #transport-popup #office-close{top:10px}
+#iae-lab #view #transport-popup #dispatch-foot{display:flex;align-items:stretch;gap:6px}
+#iae-lab #view #transport-popup #dispatch-foot #ct-office-begin{flex:1 1 auto;min-height:34px;padding:4px 6px;font-size:14px}
+#iae-lab #view #transport-popup #dispatch-foot #office-post{width:auto;flex:0 0 auto;min-height:34px;padding:8px 11px;line-height:16px}
+#iae-lab #view #transport-popup #office-routes .office-route{min-height:48px;padding:6px 9px}
+#iae-lab #view #transport-popup #dispatch-nav{scrollbar-width:none}
+@media (orientation:portrait) and (max-width:1023px),(orientation:landscape) and (max-height:580px){
+ #iae-lab #view #transport-popup #office-body{padding:7px 9px 6px;gap:3px}
+ #iae-lab #view #transport-popup #dispatch-head{padding:0 35px 2px 0;border-width:1px;gap:6px}
+ #iae-lab #view #transport-popup #dispatch-dial{flex-basis:32px;height:32px}
+ #iae-lab #view #transport-popup #office-close{top:5px;right:6px;width:32px;height:32px}
+ #iae-lab #view #transport-popup #office-title{font-size:14px;margin:1px 0}
+ #iae-lab #view #transport-popup #office-kicker{font-size:9px;line-height:1.1;letter-spacing:1.3px}
+ #iae-lab #view #transport-popup #dispatch-nav :is(button,select){font-size:12px;padding:4px 7px;min-height:29px}
+ #iae-lab #view #transport-popup #office-status{font:11px/1.2 system-ui}
+ #iae-lab #view #transport-popup #office-routes{padding:3px;gap:6px;min-height:55px}
+ #iae-lab #view #transport-popup #office-routes .office-route strong{font-size:13px}
+ #iae-lab #view #transport-popup #office-routes .office-route small{font-size:10px}
+ #iae-lab #view #transport-popup #dispatch-foot #ct-office-begin{font-size:13px;min-height:32px}
+ #iae-lab #view #transport-popup #dispatch-foot #office-post{min-height:32px;padding:6px 9px}
+}
+@media(orientation:portrait) and (max-width:1023px){
+ #iae-lab #view #transport-popup{--dx:0%;--dy:108%;--kick:0px;--lift:-6px;left:50%;right:auto;top:auto;bottom:0;translate:-50% 0;width:min(90%,506px);max-width:none;height:clamp(208px,28%,238px);border-radius:12px 12px 0 0}
+ #iae-lab #view #transport-popup #office-routes{display:flex;align-items:stretch;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;touch-action:pan-x;scrollbar-width:thin;min-height:63px}
+ #iae-lab #view #transport-popup #office-routes .office-route{flex:0 0 clamp(135px,46%,184px);display:flex;flex-direction:column;justify-content:center;align-items:start;gap:2px;scroll-snap-align:start;min-height:0;padding:4px 7px}
+ #iae-lab #view #transport-popup #office-routes .office-route strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.02}
+ #iae-lab #view #transport-popup .dispatch-fare{font-size:12px;line-height:1;border:0;padding:0}
+}
+@media(orientation:landscape) and (max-height:580px){
+ #iae-lab #view #transport-popup{width:clamp(268px,39%,332px);height:min(82%,336px)}
+ #iae-lab #view #transport-popup #office-routes .office-route{padding:4px 6px;min-height:41px}
+}
