@@ -17,6 +17,14 @@
  const invalidate=()=>{trStateTick=steadyTick=-1};
  invalidate();
  window.ctPosition=()=>current.id;
+ window.ctReadout=()=>({
+  site:current.id,coords:livingCoords(trState()),mode:trip?.mode,progress:trState().progress,
+  waterMs,waterActive,materialReady,rotation:Array.from(rotation()),spin:$('spin').checked,
+  solar:$('terminator').checked,grid:territoryKey(),map:$('pol-map').value,
+  triangles:lodTotalTriangles(),lodError,level:lodDetail,
+  weather:trip?.weather,weatherRules:{storm:passageEffect('ship',{condition:'thunderstorm'},0).factor,
+  railSnow:passageEffect('railway',{condition:'snow'},0).factor}
+ });
  window.ctFrame=()=>{
   if(surveyOpen||cityCurrent)return;
   const map=$('pol-map');
