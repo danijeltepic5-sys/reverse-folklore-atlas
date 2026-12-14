@@ -17,3 +17,8 @@
 #iae-lab #view .rf2-edition{display:none}
 @media(min-width:900px){#iae-lab #ct-dock{right:50%;transform:translateX(50%)}#iae-lab #ct-panel{right:50%;transform:translateX(50%)}}
 @media(max-width:480px){#iae-lab #ct-dock{bottom:13px;right:8px}#iae-lab #ct-dock button{font-size:12px}}
+#iae-lab #view #transport-popup #office-body{position:relative}
+#iae-lab #view #transport-popup #office-close{position:absolute;top:7px;right:7px;width:34px;height:34px}
+#iae-lab #view #transport-popup #office-title{margin-right:36px}
+#iae-lab #view #transport-popup #office-routes{max-height:18vh}
+#iae-lab #view #passage-from,#iae-lab #view #passage-to{white-space:normal;line-height:1.2;max-width:48%}
