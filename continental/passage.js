@@ -31,7 +31,52 @@
   weather:trip?.weather,weatherRules:{storm:passageEffect('ship',{condition:'thunderstorm'},0).factor,
   railSnow:passageEffect('railway',{condition:'snow'},0).factor}
  });
+ // Use the same 3-D samples as the line renderer, including harbour connectors.
+ let sea=null,pinFrame=0;
+ function seaPoint(now){
+  const strength=$('relief').checked?Number($('strength').value):0;
+  if(!sea||sea.trip!==trip||sea.strength!==strength){
+   const r=RF22_routes(strength,window.ctFocus).find(r=>r.mode==='ship'&&!r.chartOnly&&
+    ((r.a===trip.from.id&&r.b===trip.to.id)||(r.b===trip.from.id&&r.a===trip.to.id)));
+   if(!r||r.samples.length<2)return null;
+   const pts=r.samples.map(q=>q.visual);
+   if(r.a!==trip.from.id)pts.reverse();
+   const lens=[0];
+   for(let i=1;i<pts.length;i++)lens.push(lens[i-1]+trKm(pts[i-1],pts[i]));
+   sea={trip,strength,pts,lens};
+  }
+  const {pts,lens}=sea,progress=clamp((now-trip.at)/(trip.eta-trip.at),0,1);
+  const d=progress*lens.at(-1);
+  let l=0,h=lens.length-1;
+  while(h-l>1){const m=(l+h)>>1;if(lens[m]<=d)l=m;else h=m}
+  const a=pts[l],b=pts[h],u=clamp((d-lens[l])/Math.max(.000001,lens[h]-lens[l]),0,1);
+  return a.map((v,i)=>v+(b[i]-v)*u);
+ }
+ function glide(){
+  pinFrame=0;
+  if(!trip||trip.mode!=='ship'||document.hidden)return;
+  if(follow&&!officeSite&&!destinationId&&!surveyOpen&&!cityCurrent){request();return}
+  if(!cityCurrent&&!surveyOpen&&civFrame){
+   window.ctShip=seaPoint(Date.now());
+   const pin=$('travel-pin').querySelector('.living-pin[data-mode="ship"]');
+   const p=window.ctShip&&civProject(window.ctShip,civFrame);
+   if(pin){
+    const on=p&&p[0]>=0&&p[1]>=0&&p[0]<=civFrame.cw&&p[1]<=civFrame.ch;
+    if(pin.hidden===!!on)pin.hidden=!on;
+    if(on)pin.style.transform='translate('+p[0].toFixed(2)+'px,'+p[1].toFixed(2)+'px) translate(-50%,-100%)';
+   }
+  }
+  pinFrame=requestAnimationFrame(glide);
+ }
+ function startGlide(){if(trip?.mode==='ship'&&!pinFrame&&!document.hidden)pinFrame=requestAnimationFrame(glide)}
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){startGlide();request()}});
+
  window.ctFrame=()=>{
+  if(trip?.mode==='ship'){
+   window.ctShip=seaPoint(Date.now());
+   if(follow&&!officeSite&&!destinationId&&!surveyOpen&&!cityCurrent)request();
+   else startGlide();
+  }
   if(surveyOpen||cityCurrent)return;
   const map=$('pol-map');
   if(auto&&((map.value==='heraldic'&&zoom>4.6)||(map.value==='physical'&&zoom<3.6))){
@@ -41,11 +86,16 @@
    const d=$('density');if(zoom>3.8)d.value='32';else if(zoom<3)d.value='16';
   }
   if(follow&&trip&&!dragging&&!officeSite&&!destinationId&&!zoomCoasting()&&!pointers.size){
+   const ship=window.ctShip;
+   if(ship){
+    zoomAnchor={world:trNorm(ship),radius:Math.hypot(...ship),x:0,y:0,start:Math.log(zoom),end:Math.log(targetZoom),center:false};
+    return;
+   }
    const pos=livingCoords(trState());
    if(pos)zoomAnchor={world:civDirection(...pos),radius:Math.hypot(...civSurface(...pos,$('relief').checked?Number($('strength').value):0)),x:0,y:0,start:Math.log(zoom),end:Math.log(targetZoom),center:false};
   }
  };
- const stop=e=>{if(!dock.contains(e.target))follow=false};
+ const stop=e=>{if(!dock.contains(e.target)){follow=false;startGlide()}};
  for(const type of ['pointerdown','wheel'])view.addEventListener(type,stop,{capture:true,passive:true});
  const select=(dst,src)=>{for(const o of $(src).options)$(dst).append(o.cloneNode(true))};
  select('ct-map','pol-map');select('ct-grid','density');select('ct-lod','terrainLOD');
@@ -115,11 +165,14 @@
    const [q,from]=get(),j=q&&quote(q,from);
    $(status).textContent=trip?'Preview underway · '+trip.to.name:j?passageText(j.weather)+' · '+trDuration(j.hours*j.weather.factor)+' · no charge':'Local preview · no Shillings spent';
    btn.disabled=!j||!!trip;
-   btn.textContent=trip?'Journey underway':!j?'Choose a route':'Preview from '+j.from.name+' · '+Math.round(45*j.weather.factor)+'s';
+   btn.textContent=trip?'Journey underway':!j?'Choose a route':'Preview · '+Math.round(45*j.weather.factor)+'s';
+   btn.title=j?'Preview from '+j.from.name+' to '+j.to.name:'Choose a route';
    btn.onclick=()=>{if(j)depart(j)};
   };
  }
  const office=controls('office-begin','office-status',()=>{const q=officeSelected!==''?officePlans[Number(officeSelected)]:null;return [q,q?.fromId]});
+ const foot=document.createElement('div');foot.id='dispatch-foot';
+ $('ct-office-begin').before(foot);foot.append($('ct-office-begin'),$('office-post'));
  const tickets=controls('rf2-buy','rf2-live-status',()=>[RF2_liveSelected,RF2_from]);
  const validate=officeValidate,render=RF2_renderRoutes;
  officeValidate=function(){validate();office()};
@@ -127,12 +180,14 @@
  refresh();report();
  setInterval(()=>{
   if(trip){
-   invalidate();
+   trStateTick=-1;
    if(Date.now()>=trip.eta){
-    current=trip.to;trip=null;window.ctFocus=null;const centre=follow;follow=false;
+    current=trip.to;trip=null;window.ctFocus=null;window.ctShip=null;sea=null;
+    if(pinFrame)cancelAnimationFrame(pinFrame);pinFrame=0;const centre=follow;follow=false;
     refresh();if(centre)locate();if(officeSite)officePopulate();if(!$('rf2-ticket').hidden)RF2_renderRoutes();
    }else{
-    passageUpdate(trState());request();
+    if(trip.mode!=='ship')steadyTick=-1;
+    passageUpdate(trState());if(trip.mode!=='ship')request();
    }
   }
  },125);
