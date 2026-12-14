@@ -216,12 +216,22 @@ with sync_playwright() as p:
     click('#ct-office-begin')
     assert page.evaluate('ctPosition()')==last
     assert page.locator('#passage-progress').is_hidden()
-   for country,site in [('nortfall',21),('karanthia',22),('lumenaria',1)]:
+   for country,site,code,place in [('nortfall',21,'witch',24),('karanthia',22,'civilian',28),('lumenaria',2,'knight',5)]:
     click('#ct-world')
-    page.select_option('#ct-entry select',country)
-    if country=='nortfall':save('origins',350)
     click('#ct-entry button')
+    picker=page.frame_locator('#ct-charter iframe')
+    picker.locator('[data-choice="'+code+'"]').click()
+    picker.locator('#realm').select_option(country)
+    picker.locator('#atlas-entry').scroll_into_view_if_needed()
+    if country=='nortfall':save('origins',350)
+    picker.locator('#atlas-entry').click()
     page.wait_for_function('id=>ctPosition()===id&&Math.abs(__atlasReadState().zoom-8)<.0001',arg=site,timeout=70000)
+    assert page.evaluate('ctOrigin().location')==place
+   click('#ct-world')
+   click('#ct-entry button:text-is("Open starting register")')
+   save('starting-register')
+   assert page.locator('#destination-name').inner_text()=='The White Fortress'
+   click('#destination-close')
    point=page.evaluate('''()=>{
     const c=document.querySelector('#cv'),v=c.getBoundingClientRect(),d=IAETravelDiagnostics();
     for(let j=0;j<=8;j++)for(let i=0;i<=10;i++){

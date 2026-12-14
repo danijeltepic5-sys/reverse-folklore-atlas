@@ -47,3 +47,7 @@
  #iae-lab #view #charter-field{gap:4px}
 }
 @media(prefers-reduced-motion:reduce){#iae-lab #view #transport-popup[data-kind=land]{animation:none}}
+#iae-lab #ct-charter{position:absolute;inset:0;z-index:200;background:#13251f}
+#iae-lab #ct-charter iframe{display:block;width:100%;height:100%;border:0}
+#iae-lab #view #ct-charter>button{position:absolute;z-index:1;top:12px;right:14px;border:1px solid #d9b277;background:radial-gradient(ellipse at 50% 0,#904556,#381521);border-radius:50%;width:40px;height:40px;font:24px Georgia;color:#f2ddad;padding:0}
+#iae-lab #ct-entry button[hidden]{display:none!important}

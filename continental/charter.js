@@ -1,7 +1,7 @@
 // The forum's current travel record remains authoritative. The file preview
 // can be opened from the picker with #kingdom=nortfall, etc.
 const charterRealms=[
- {key:'lumenaria',label:'Lumenaria',site:1,source:'f8'},
+ {key:'lumenaria',label:'Lumenaria',site:2,source:'f9'},
  {key:'nortfall',label:'Nortfall',site:21,source:'f37'},
  {key:'karanthia',label:'Karanthia',site:22,source:'f50'}
 ];

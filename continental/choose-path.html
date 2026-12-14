@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="sr-Latn"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#172820"><title>Izaberi svoj put | Reverse Folklore</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&amp;family=Cormorant+Garamond:wght@400;500;600;700&amp;display=swap"><style>
+/* =========================================================
+   CHOOSE YOUR PATH — VICTORIAN GOTHIC / ARCANE ACADEMIA
+   Self-contained page for a Forumotion HTML page.
+========================================================= */
+:root {
+    --bg: #172820;
+    --panel: rgba(23,43,34,.88);
+    --panel-strong: rgba(19,37,29,.96);
+    --burgundy: #542938;
+    --burgundy-light: #71384A;
+    --gold: #B79B65;
+    --gold-soft: rgba(183,155,101,.42);
+    --parchment: #E4D5B5;
+    --text: #EFE4CB;
+    --muted: #C0B699;
+    --shadow: rgba(0,0,0,.42);
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--text);
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 19px;
+    line-height: 1.55;
+    background:
+        radial-gradient(ellipse at 50% 0%, rgba(84,41,56,.25), transparent 48%),
+        radial-gradient(ellipse at 0% 55%, rgba(183,155,101,.08), transparent 35%),
+        linear-gradient(145deg, #243B32, var(--bg) 48%, #09150F);
+    background-attachment: fixed;
+}
+
+button { font: inherit; }
+
+#realm-page {
+    width: min(1180px, calc(100% - 34px));
+    margin: 38px auto 70px;
+}
+
+.page-header {
+    text-align: center;
+    margin: 0 auto 30px;
+    padding: 26px 18px 30px;
+    position: relative;
+}
+
+.eyebrow {
+    color: var(--gold);
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 11px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+}
+
+.page-title {
+    color: var(--parchment);
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: clamp(28px, 5vw, 48px);
+    font-weight: 500;
+    letter-spacing: 4px;
+    line-height: 1.2;
+    margin: 12px 0 10px;
+    text-transform: uppercase;
+    text-shadow: 0 4px 18px rgba(0,0,0,.5);
+}
+
+.page-subtitle {
+    color: var(--muted);
+    font-size: 22px;
+    font-style: italic;
+    margin: 0 auto;
+    max-width: 720px;
+}
+
+.ornament {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 13px;
+    margin: 22px auto 0;
+    color: var(--gold);
+    letter-spacing: 5px;
+}
+.ornament::before, .ornament::after {
+    content: "";
+    width: min(150px, 22vw);
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold));
+}
+.ornament::after { transform: rotate(180deg); }
+
+.panel {
+    position: relative;
+    background: var(--panel);
+    border: 1px solid var(--gold);
+    box-shadow: 0 12px 34px var(--shadow);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+}
+.panel::before {
+    content: "";
+    position: absolute;
+    inset: 8px;
+    border: 1px solid rgba(183,155,101,.25);
+    pointer-events: none;
+}
+
+.world-intro {
+    padding: 30px 38px;
+    margin-bottom: 46px;
+}
+.world-intro h2,
+.section-heading,
+.institution-name,
+.guide-copy h3,
+.selection-title {
+    color: var(--parchment);
+    font-family: 'Cinzel', Georgia, serif;
+    font-weight: 500;
+    text-transform: uppercase;
+}
+.world-intro h2 {
+    text-align: center;
+    font-size: 22px;
+    letter-spacing: 2px;
+    margin: 0 0 14px;
+}
+.world-intro p {
+    position: relative;
+    z-index: 1;
+    max-width: 940px;
+    margin: 10px auto;
+    text-align: center;
+}
+.world-intro strong { color: var(--parchment); font-weight: 600; }
+
+.section-heading {
+    text-align: center;
+    font-size: 25px;
+    letter-spacing: 3px;
+    margin: 0 0 8px;
+}
+.section-lead {
+    color: var(--muted);
+    text-align: center;
+    font-size: 19px;
+    font-style: italic;
+    margin: 0 auto 28px;
+}
+
+.institution-list {
+    display: grid;
+    gap: 34px;
+}
+
+.institution-card {
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(0, 1.03fr) minmax(0, .97fr);
+    min-height: 390px;
+}
+.institution-card:nth-child(even) {
+    grid-template-columns: minmax(0, .97fr) minmax(0, 1.03fr);
+}
+.institution-card:nth-child(even) .institution-art { order: 2; }
+.institution-card:nth-child(even) .institution-info { order: 1; }
+
+.institution-art {
+    position: relative;
+    min-height: 360px;
+    overflow: hidden;
+    background: #243B32;
+}
+.institution-art > img.main-art {
+    width: 100%;
+    height: 100%;
+    min-height: 390px;
+    display: block;
+    object-fit: cover;
+    object-position: center;
+    filter: saturate(.82) brightness(.78);
+    transition: transform .8s ease, filter .8s ease;
+}
+.institution-card:hover .institution-art > img.main-art {
+    transform: scale(1.035);
+    filter: saturate(.96) brightness(.9);
+}
+.institution-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, rgba(9,21,15,.7), transparent 52%),
+                linear-gradient(90deg, transparent 70%, rgba(10,24,18,.32));
+    pointer-events: none;
+}
+.art-caption {
+    position: absolute;
+    z-index: 2;
+    left: 28px;
+    bottom: 22px;
+    color: var(--parchment);
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 12px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    text-shadow: 0 2px 8px #000;
+}
+.institution-info {
+    position: relative;
+    padding: 34px 36px 30px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.institution-info > * { position: relative; z-index: 3; }
+.institution-kicker {
+    color: var(--gold);
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+}
+.institution-name {
+    font-size: clamp(21px, 2.5vw, 28px);
+    letter-spacing: 1.5px;
+    line-height: 1.25;
+    margin: 8px 0 13px;
+}
+.institution-info p {
+    margin: 0 0 13px;
+    text-align: justify;
+}
+.path-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 7px 0 18px;
+}
+.path-meta span {
+    border: 1px solid rgba(183,155,101,.5);
+    color: var(--parchment);
+    background: rgba(10,24,18,.48);
+    padding: 4px 10px;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+.reward-line {
+    color: var(--muted);
+    font-size: 17px;
+    font-style: italic;
+    margin: 0 0 17px !important;
+}
+.reward-line strong { color: var(--parchment); font-style: normal; }
+
+.join-button {
+    align-self: flex-start;
+    min-width: 205px;
+    padding: 11px 22px;
+    border: 1px solid var(--gold);
+    background: var(--burgundy);
+    color: var(--text);
+    cursor: pointer;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    transition: .3s ease;
+    position: relative;
+    overflow: hidden;
+}
+.join-button:hover,
+.join-button:focus-visible,
+.join-button.is-selected {
+    background: var(--burgundy-light);
+    border-color: var(--parchment);
+    letter-spacing: 2.7px;
+    outline: none;
+}
+.join-button .reward-hover {
+    display: block;
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    color: var(--parchment);
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 15px;
+    font-style: italic;
+    letter-spacing: .4px;
+    text-transform: none;
+    transition: max-height .3s ease, opacity .3s ease, margin .3s ease;
+}
+.join-button:hover .reward-hover,
+.join-button:focus-visible .reward-hover {
+    max-height: 28px;
+    opacity: 1;
+    margin-top: 4px;
+}
+
+.guide-strip {
+    display: grid;
+    grid-template-columns: 1fr 155px;
+    align-items: center;
+    gap: 12px;
+    margin: 15px 0 19px;
+    padding: 13px 14px 10px 16px;
+    border-left: 2px solid var(--gold);
+    background: rgba(10,24,18,.48);
+    min-height: 118px;
+}
+.guide-copy h3 {
+    font-size: 13px;
+    letter-spacing: 1px;
+    margin: 0 0 5px;
+}
+.guide-copy p {
+    color: var(--text);
+    font-size: 17px;
+    font-style: italic;
+    line-height: 1.35;
+    margin: 0;
+    text-align: left;
+}
+.guide-character {
+    width: 100%;
+    max-height: 145px;
+    height: auto;
+    object-fit: contain;
+    object-position: center bottom;
+    align-self: end;
+    filter: drop-shadow(0 5px 7px rgba(0,0,0,.42));
+    margin-top: -28px;
+    margin-bottom: -10px;
+}
+
+.londra-info { min-height: 390px; }
+.londra-note {
+    border-left: 2px solid var(--gold);
+    background: rgba(10,24,18,.48);
+    padding: 13px 16px;
+    color: var(--muted);
+    font-style: italic;
+    margin: 4px 0 18px;
+}
+.londra-note strong { color: var(--parchment); font-style: normal; }
+
+.bottom-note {
+    margin: 45px auto 0;
+    padding: 24px 30px;
+    text-align: center;
+}
+.bottom-note p {
+    position: relative;
+    z-index: 1;
+    color: var(--muted);
+    font-style: italic;
+    margin: 0;
+}
+
+.selection-status {
+    display: none;
+    margin: 32px auto 0;
+    padding: 25px 28px;
+    max-width: 760px;
+    text-align: center;
+}
+.selection-status.is-visible { display: block; animation: reveal .45s ease both; }
+.selection-status > * { position: relative; z-index: 1; }
+.selection-title {
+    font-size: 20px;
+    letter-spacing: 2px;
+    margin: 0 0 8px;
+}
+.selection-status p { margin: 7px 0; }
+.selection-code {
+    display: inline-block;
+    margin: 10px 0 15px;
+    padding: 5px 13px;
+    border: 1px solid var(--gold-soft);
+    color: var(--parchment);
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 12px;
+    letter-spacing: 2px;
+}
+.selection-actions {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 8px;
+}
+.secondary-button {
+    padding: 9px 16px;
+    background: rgba(10,24,18,.55);
+    border: 1px solid var(--gold-soft);
+    color: var(--parchment);
+    cursor: pointer;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    transition: .25s ease;
+}
+.secondary-button:hover { border-color: var(--parchment); background: var(--burgundy); }
+
+.page-footer {
+    text-align: center;
+    color: rgba(192,182,153,.7);
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 9px;
+    letter-spacing: 3px;
+    margin: 32px 0 0;
+    text-transform: uppercase;
+}
+
+@keyframes reveal {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 780px) {
+    #realm-page { width: min(100% - 20px, 650px); margin: 18px auto 45px; }
+    .page-header { padding: 20px 8px 25px; }
+    .page-title { letter-spacing: 2px; }
+    .world-intro { padding: 25px 22px; margin-bottom: 35px; }
+    .institution-card,
+    .institution-card:nth-child(even) {
+        grid-template-columns: 1fr;
+    }
+    .institution-card:nth-child(even) .institution-art,
+    .institution-card:nth-child(even) .institution-info { order: initial; }
+    .institution-art, .institution-art > img.main-art { min-height: 280px; height: 280px; }
+    .institution-info { padding: 27px 25px 28px; }
+    .institution-name { font-size: 23px; }
+    .guide-strip { grid-template-columns: 1fr 125px; }
+    .guide-character { max-height: 125px; }
+}
+
+@media (max-width: 480px) {
+    body { font-size: 18px; }
+    #realm-page { width: calc(100% - 16px); }
+    .page-title { font-size: 27px; }
+    .page-subtitle { font-size: 19px; }
+    .world-intro { padding: 22px 18px; }
+    .world-intro p { text-align: left; }
+    .institution-art, .institution-art > img.main-art { min-height: 225px; height: 225px; }
+    .institution-info { padding: 24px 20px; }
+    .institution-info p { text-align: left; }
+    .guide-strip { grid-template-columns: 1fr 105px; padding: 11px 10px 8px 12px; }
+    .guide-character { max-height: 112px; }
+    .join-button { width: 100%; }
+    .bottom-note { padding: 21px 20px; }
+}
+
+body{background-attachment:scroll;background:radial-gradient(ellipse at 50% 0%,#34483c 0,transparent 45%),linear-gradient(180deg,#20372f,#101f18 65%,#09150f);}
+.panel{background:linear-gradient(145deg,#20372c,#13251c);}
+.institution-card{border-color:#927b4d;}
+.institution-card:nth-child(2) .institution-info{background:linear-gradient(145deg,#432532,#182b22);}
+.institution-info p{text-align:left;}
+.join-button:focus-visible,.secondary-button:focus-visible,a:focus-visible{outline:2px solid #e4d5b5;outline-offset:4px;}
+.page-footer a{color:#c0b699;}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important;}}
+#arrival{margin:20px auto 26px;padding:18px 16px;border:1px solid #9f8657;border-radius:8px;background:linear-gradient(120deg,#351722,#102c24);max-width:690px}
+#arrival legend{font:600 14px Cinzel,Georgia;color:#f2da9e;letter-spacing:2px;padding:0 10px}
+#arrival select{display:block;width:100%;font:18px Georgia;color:#f4dfb3;background:#111916;padding:10px;border:1px solid #967a52;border-radius:6px}
+#arrival p{font:16px/1.4 Georgia;color:#d8c7a8;margin:12px 0 0}
+#atlas-entry[hidden]{display:none!important}
+#atlas-entry{background:#184436;color:#ffebb8}
+#origin-line{font:600 18px Georgia;color:#edd7a1;margin:16px auto}
+</style></head><body><main id="realm-page"><header class="page-header"><div class="eyebrow">Reverse Folklore · Neobičan svet</div><h1 class="page-title">Izaberi svoj put</h1><p class="page-subtitle" style="">
+	Tri puta, tri različite sudbine
+</p><div class="ornament" aria-hidden="true">✦</div></header>
+<section class="world-intro panel"><h2>Dobrodošli na Reverse-Folklore!</h2><p style="">
+	            Magija nije dar rezervisan samo za one koji su rođeni posebni. Ona je veština koja se može proučavati,            uvežbavati i usavršavati kroz znanje, strpljenje i posvećenost. Širom magijskog carstva ljudi biraju različite puteve — neki posvećuju život proučavanju arkane,            drugi štite carstvo kroz vojnu službu, dok mnogi biraju nezavisan život u prestonici,<strong>Londri</strong>.        
+</p><p style="">
+	            Tvoja prva važna odluka je pred tobom. Izaberi instituciju koju želiš predstavljati u ovom našem svetu!         
+</p></section>
+<section aria-labelledby="paths-heading"><h2 id="paths-heading" class="section-heading">Tri puta</h2><p class="section-lead" style="">
+	Izaberi gde će početi tvoje putovanje u ovom svetu magije
+</p><div class="institution-list"><article id="veil-directorate" class="institution-card panel"><div class="institution-art" style="">
+<img alt="The Veil Directorate, magical institute" class="main-art" src="https://2img.net/i.imgur.com/utEzyRS.png"/>
+<div class="art-caption">
+			The Veil Directorate
+		</div>
+</div><div class="institution-info" style="">
+<div class="institution-kicker">
+			Prestižni institut magije
+		</div>
+<h2 class="institution-name">
+			The Veil Directorate
+		</h2>
+<div class="path-meta">
+<span>Witch</span> <span>Magija i magični alati</span>
+</div>
+<p>
+			                       The Veil Directorate je najuglednija ustanova za magijsko obrazovanje, istraživanje i proučavanje tajnih veština.                        Njeni hodnici dočekuju sve one koji su spremni da se posvete proučavanju magije — od osnovnih načela arkane do složenih                        formula i naprednog izvođenja čini.                     
+		</p>
+<p>
+			                        Kao novi učenik, svoje obrazovanje započećeš od samih temelja magijskog znanja. Časovi,                        istraživanje i praktična obuka pomoći će ti da otkriješ svoje sposobnosti i spoznaš kakav ćeš mag                        ili magičarka jednog dana postati.                     
+		</p>
+<div class="guide-strip">
+<div class="guide-copy">
+<h3>
+					Reč maturanta za tebe
+				</h3>
+<p>
+					„Pa, pogledajte ko nam je konačno stigao! Ja sam učenik četvrte godine u The Veil Directorate. Ako te zanimaju magija, znanje i poneka avantura, možda je došlo vreme da nam se pridružiš. Dobro došao u institut!”
+				</p>
+</div>
+<img alt="Fourth-year Veil Directorate student" class="guide-character" src="https://2img.net/i.imgur.com/L0MKdqm.png"/>
+</div>
+<p class="reward-line">
+			Pridruži se i dobij: <strong>50 Reputation</strong>.
+		</p>
+<button class="join-button" data-choice="witch" data-name="The Veil Directorate" data-reward="50 Reputation" type="button">
+			                        Join the Directorate                         <span class="reward-hover">Reward: 50 Reputation</span>
+</button>
+</div></article><article id="white-fortress" class="institution-card panel"><div class="institution-art" style="">
+<img alt="The White Fortress, military institution" class="main-art" src="https://2img.net/i.imgur.com/efUUvnZ.png"/>
+<div class="art-caption">
+			The White Fortress
+		</div>
+</div><div class="institution-info" style="">
+<div class="institution-kicker">
+			Najveće vojno utvrđenje
+		</div>
+<h2 class="institution-name">
+			The White Fortress
+		</h2>
+<div class="path-meta">
+<span>Knight</span> <span>Vojska &amp; Odbrana</span>
+</div>
+<p>
+			                       The White Fortress predstavlja vojno uporište carstva i njegovo glavno središte odbrane. Njena svrha                        je da obuči one koji će štititi magijsko društvo, braniti njegove granice i suočavati se sa pretnjama                        koje se ne mogu suzbiti isključivo znanjem.                     
+		</p>
+<p>
+			                        Regruti se oblikuju kroz disciplinu, fizičku obuku, taktičku nastavu i borbene vežbe.                        Oni koji stupe u njene redove uče da se snaga ne meri samo moći, već i odanošću, rasuđivanjem i                        odlučnošću da stanu između opasnosti i ljudi kojima služe.                     
+		</p>
+<div class="guide-strip">
+<div class="guide-copy">
+<h3>
+					vojnička dobrodošlica!
+				</h3>
+<p>
+					„Tvrđava nema koristi od praznih obećanja. Pokaži disciplinu, nauči da čvrsto stojiš na svom položaju i dokaži da ti se može verovati onda kada te carstvo bude najviše trebalo. Dobro došao, regrute.“
+				</p>
+</div>
+<img alt="White Fortress knight and recruit guide" class="guide-character" src="https://2img.net/i.imgur.com/EDpcQH9.png"/>
+</div>
+<p class="reward-line">
+			Pridruži se i dobij: <strong>Custom Weapon</strong>.
+		</p>
+<button class="join-button" data-choice="knight" data-name="The White Fortress" data-reward="Custom Weapon" type="button">
+			                        Join the Fortress                         <span class="reward-hover">Reward: Custom Weapon</span>
+</button>
+</div></article><article id="londra" class="institution-card panel"><div class="institution-art" style="">
+<img alt="Londra, capital city of the magical realm" class="main-art" src="https://2img.net/i.imgur.com/SSXVl1k.jpeg"/>
+<div class="art-caption">
+			Londra
+		</div>
+</div><div class="institution-info londra-info" style="">
+<div class="institution-kicker">
+			The Independent Path
+		</div>
+<h2 class="institution-name">
+			Londra
+		</h2>
+<div class="path-meta">
+<span>Civilian</span> <span>City Life</span>
+</div>
+<p>
+			                        Ne žele svi da služe nekoj instituciji. Londra, velika prestonica magijskog carstva, pruža drugačiji                        početak onima koji žele sami da kroje svoj put. Njene ulice okupljaju trgovce, zanatlije, učenjake, putnike                        i bezbroj drugih ljudi čiji životi oblikuju svakodnevni ritam grada.                     
+		</p>
+<p>
+			                       Izborom Londre odlučuješ da se ne pridružiš ni The Veil Directorate ni The White Fortress. Nastanićeš                        se u prestonici kao nezavisan građanin, slobodan da se posvetiš poslu, trgovini, ličnim ambicijama                        i stvaranju poznanstava širom carstva.                     
+		</p>
+<div class="londra-note">
+<strong>Sam izaberi svoj put, po svojim pravilima</strong><br/>                        Ne polažeš zakletvu vernosti nijednoj od ove dve institucije.                        Tvoja priča počinje među ljudima i prilikama koje ti pruža Londra.                     
+		</div>
+<p class="reward-line">
+			Pridruži se i dobij: <strong>5,000 Shillings</strong>.
+		</p>
+<button class="join-button" data-choice="civilian" data-name="Londra" data-reward="5,000 Shillings" type="button">
+			                        Settle in Londra                         <span class="reward-hover">Grant: 5,000 Shillings</span>
+</button>
+</div></article></div></section>
+<section aria-live="polite" id="selection-status" class="selection-status panel"><div class="eyebrow">Tvoj izbor · čeka potvrdu</div><h2 id="selected-name" class="selection-title">Tvoj izabrani put</h2><p id="selected-description"></p><div id="selected-code" class="selection-code"></div><p id="selected-reward"></p><fieldset id="arrival"><legend>Početna oblast</legend><select id="realm" aria-label="Početna oblast"><option value="lumenaria">Lumenaria · Londra</option><option value="nortfall">Nortfall · Gradska kapija</option><option value="karanthia">Karanthia · Gradska kapija</option></select><p>Oblast određuje gde počinje tvoja priča. Klasa i početna nagrada ostaju iste.</p></fieldset><p id="origin-line"></p><div id="set-origin" hidden><p>Početnu lokaciju u Atlasu možeš da upišeš samo jednom, pre prvog putovanja. Ova radnja ne dodeljuje nagradu.</p><button type="button" class="secondary-button" id="save-origin">Postavi početnu lokaciju</button><p id="origin-result" role="status"></p></div><div class="selection-actions"><button id="atlas-entry" type="button" class="secondary-button" hidden>Otvori Atlas</button><button id="copy-choice" type="button" class="secondary-button">Kopiraj podatke</button><button id="change-choice" type="button" class="secondary-button">Promeni izbor</button></div><p style="font-size: 16px; color: var(--muted); margin-top: 15px;">
+	            Sadržaj koji si kopirao postavi u diskord kanal naše igre i tako ga potvrdi. Kanal #odobravanje je predviđen za ovo!         
+</p></section>
+<section class="bottom-note panel"><p style="">
+	            Put koji odabereš označava početak tvog putovanja, a ne granice onoga što možeš postati.            Magijsko carstvo je prostrano, a njegovu budućnost oblikuju oni koji se usude da zakorače u njega.         
+</p></section><footer class="page-footer">Reverse Folklore · Character design · <a href="/forum">Forum</a> · <a href="https://www.forumotion.com/">Forumotion</a></footer></main><script>(function(){
+'use strict';
+const key='realm_character_institution';
+const buttons=Array.from(document.querySelectorAll('.join-button'));
+const status=document.getElementById('selection-status');
+const copy=document.getElementById('copy-choice');
+let choice=null;
+const realm=document.getElementById('realm'),openAtlas=document.getElementById('atlas-entry');
+const preview=window.parent!==window&&location.href==='about:srcdoc';
+const starts={lumenaria:{city:2,witch:[4,'The Veil Directorate'],knight:[5,'The White Fortress'],civilian:[3,'Streets of Londra']},nortfall:{city:21,gate:[24,'City Entrance']},karanthia:{city:22,gate:[28,'Entrance in Karanthia']}};
+function applyStart(){
+ const r=starts[realm.value],stop=r.gate||r[choice.code];
+ Object.assign(choice,{kingdom:realm.value,site:r.city,location:stop[0],place:stop[1]});
+ document.getElementById('origin-line').textContent='Početna lokacija · '+choice.place;
+}
+function save(){
+ if(preview)return;
+ try{localStorage.setItem(key,JSON.stringify(choice));}catch(e){}
+}
+realm.onchange=()=>{if(choice){applyStart();save()}};
+if(!preview&&location.hostname==='reverse-folklore.forumotion.me'){
+ const saveOrigin=document.getElementById('save-origin'),report=document.getElementById('origin-result');
+ const available=()=>typeof window.RFCommerce==='function'&&window.RFRegistryConnection083?.().leaseReady;
+ let pending=false,done=false;
+ const refresh=()=>{document.getElementById('set-origin').hidden=!done&&!available()};
+ refresh();const watcher=setInterval(refresh,1500);
+ saveOrigin.onclick=async()=>{
+  if(!choice||done||pending||!available())return;
+  const saved={...choice};pending=true;saveOrigin.disabled=true;realm.disabled=true;
+  const lock=[...buttons,document.getElementById('change-choice')];lock.forEach(b=>b.disabled=true);
+  try{
+   const result=await window.RFCommerce('travel_origin',{p_code:saved.code,p_kingdom:saved.kingdom});
+   if(result?.site!==saved.site||result?.location!==saved.location)throw Error('Mismatched origin');
+   done=true;clearInterval(watcher);saveOrigin.hidden=true;report.textContent='Početna lokacija je upisana u Atlas · '+saved.place;
+  }catch(e){
+   report.textContent=/origin locked|already travelled/i.test(e.message)?'Početna lokacija je već određena.':'Upis nije potvrđen. Proveri vezu sa registrom.';
+  }finally{pending=false;if(!done){saveOrigin.disabled=false;realm.disabled=false;lock.forEach(b=>b.disabled=false)}}
+ };
+}
+if(preview){
+ openAtlas.hidden=false;
+ document.querySelector('#selection-status .eyebrow').textContent='Pregled početne lokacije';
+ document.querySelector('#selection-status > p:last-child').hidden=true;
+ document.getElementById('copy-choice').hidden=true;
+ openAtlas.onclick=()=>{if(choice)parent.postMessage({type:'rf-charter-preview',kingdom:choice.kingdom,code:choice.code},'*')};
+ document.querySelector('.page-footer').hidden=true;
+}
+
+function display(button, selectedAt){
+ choice={code:button.dataset.choice,name:button.dataset.name,reward:button.dataset.reward,selectedAt:selectedAt||new Date().toISOString()};
+ applyStart();
+ document.getElementById('selected-name').textContent=choice.name;
+ document.getElementById('selected-description').textContent=preview?'Pregled u Atlasu ne menja tvoj nalog.':'Ovo je početni put tvog karaktera. Izbor još nije odobren.';
+ document.getElementById('selected-code').textContent='INSTITUTION: '+choice.code.toUpperCase();
+ document.getElementById('selected-reward').textContent='Početna nagrada: '+choice.reward;
+ copy.textContent='Kopiraj podatke';
+ status.classList.add('is-visible');
+ buttons.forEach(b=>{b.classList.toggle('is-selected',b===button);b.setAttribute('aria-pressed',String(b===button));});
+}
+buttons.forEach(button=>{button.setAttribute('aria-pressed','false');button.addEventListener('click',()=>{
+ display(button);save();
+ status.scrollIntoView({block:'center'});
+});});
+copy.addEventListener('click',async()=>{
+ if(!choice)return;
+ const text=['Chosen institution: '+choice.name,'Institution code: '+choice.code,'Starting reward: '+choice.reward,'Kingdom: '+choice.kingdom,'Starting location: '+choice.place].join('\n');
+ try{if(!navigator.clipboard)throw Error('Clipboard unavailable');await navigator.clipboard.writeText(text);copy.textContent='Kopirano';}catch(e){window.prompt('Kopiraj podatke:',text);}
+});
+document.getElementById('change-choice').addEventListener('click',()=>{
+ choice=null;if(!preview)try{localStorage.removeItem(key);}catch(e){}status.classList.remove('is-visible');buttons.forEach(b=>{b.classList.remove('is-selected');b.setAttribute('aria-pressed','false');});document.getElementById('paths-heading').scrollIntoView({block:'start'});
+});
+try{const saved=JSON.parse(localStorage.getItem(key)||'null');const b=saved&&buttons.find(b=>b.dataset.choice===saved.code);if(b&&!preview){if(Object.hasOwn(starts,saved.kingdom))realm.value=saved.kingdom;display(b,saved.selectedAt);}}catch(e){}
+})();</script>
+</body></html>

@@ -1,5 +1,5 @@
 """Build a local player preview without touching the published Atlas entry point."""
-import ast,hashlib,re,sys
+import base64,ast,hashlib,re,sys
 from pathlib import Path
 here=Path(__file__).resolve().parent
 base=Path(sys.argv[1]) if len(sys.argv)>1 else here.parent
@@ -55,7 +55,7 @@ continentalPlan($('rf2-ticket'));
 })();
 request();""")
 patch('</head><body><main id="iae-lab">','<style>'+(here/'passage.css').read_text()+'</style></head><body><main id="iae-lab">')
-patch("continentalPlan($('rf2-ticket'));","continentalPlan($('rf2-ticket'));\n"+(here/'passage.js').read_text())
+patch("continentalPlan($('rf2-ticket'));","continentalPlan($('rf2-ticket'));\n"+(here/'passage.js').read_text().replace('RF_CHARTER_BASE64',base64.b64encode((here/'choose-path.html').read_bytes()).decode()))
 patch('advanceZoom(dt);rfReportCamera(t);','advanceZoom(dt);window.ctFrame?.();rfReportCamera(t);')
 patch('mobileDevice?250:100','mobileDevice?67:42')
 patch('const RF2_actual=()=>rfTravel?.current?.id||null;', 'const RF2_actual=()=>rfTravel?.current?.id||window.ctPosition?.()||null;')

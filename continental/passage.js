@@ -14,21 +14,41 @@
   $('ct-panel').querySelector('strong').after(nav);
   nav.addEventListener('click',()=>panel(false));
  }
- const requested=new URLSearchParams(location.hash.slice(1)).get('kingdom')||new URLSearchParams(location.search).get('kingdom');
- const origin=charterOrigin(requested)||civLocation(1);
+ const fragment=new URLSearchParams(location.hash.slice(1)),validCodes=['witch','knight','civilian'];
+ function arrival(code,realm){
+  if(!validCodes.includes(code))return null;
+  const site=charterOrigin(realm||'lumenaria');if(!site)return null;
+  const place=civLocation(site.id===21?24:site.id===22?28:{witch:4,knight:5,civilian:3}[code]);
+  return place&&place.parent===site.id?{code,site,place,kingdom:charterRealms.find(r=>r.site===site.id).key}:null;
+ }
+ let saved=null;
+ try{saved=JSON.parse(localStorage.getItem('realm_character_institution'))}catch{}
+ let start=fragment.has('path')?arrival(fragment.get('path'),fragment.get('kingdom')):arrival(saved?.code,saved?.kingdom);
+ const origin=start?.site||civLocation(1);
  const entry=document.createElement('div');entry.id='ct-entry';
- entry.innerHTML='<label>Starting realm<select aria-label="Starting realm"></select></label><button type="button">Start new preview</button>';
- const realmChoice=entry.querySelector('select'),restart=entry.querySelector('button');
- for(const realm of charterRealms)realmChoice.add(new Option(realm.label+' · '+civLocation(realm.site).name,realm.key,false,realm.site===origin.id));
- $('ct-report').after(entry);
+ entry.innerHTML='<button type="button">Choose your path</button>';
+ const restart=entry.firstElementChild;
+ const visit=document.createElement('button');visit.type='button';visit.textContent='Open starting register';
+ visit.onclick=()=>{if(start&&!trip){panel(false);civFocus(start.site.id);destinationOpen(start.place.id)}};
+ entry.append(visit);$('ct-report').after(entry);
+ let screen=null;
+ function dismiss(){screen?.remove();screen=null;request()}
  restart.onclick=()=>{
-  if(trip)return;
-  const site=charterOrigin(realmChoice.value);if(!site)return;
-  current=trSite(site);follow=false;
-  try{history.replaceState(null,'','#kingdom='+realmChoice.value)}catch{}
-  panel(false);RF26_closeTicket();officeClose();destinationClose();refresh();civFocus(site.id);
+  if(trip||screen)return;
+  screen=document.createElement('section');screen.id='ct-charter';
+  screen.innerHTML='<button type="button" aria-label="Back to Atlas">×</button><iframe sandbox="allow-scripts" title="Izaberi svoj put"></iframe>';
+  screen.querySelector('button').onclick=dismiss;
+  screen.querySelector('iframe').srcdoc=new TextDecoder().decode(Uint8Array.from(atob('RF_CHARTER_BASE64'),s=>s.charCodeAt(0)));
+  panel(false);pauseSpin();view.append(screen);
  };
-
+ window.addEventListener('message',e=>{
+  if(!screen||e.source!==screen.querySelector('iframe').contentWindow||trip||e.data?.type!=='rf-charter-preview')return;
+  const next=arrival(e.data.code,e.data.kingdom);if(!next)return;
+  start=next;current=trSite(next.site);follow=false;
+  try{history.replaceState(null,'','#kingdom='+next.kingdom+'&path='+next.code)}catch{}
+  dismiss();panel(false);RF26_closeTicket();officeClose();destinationClose();refresh();civFocus(next.site.id);
+ });
+ window.ctOrigin=()=>start&&({code:start.code,kingdom:start.kingdom,city:start.site.id,location:start.place.id});
  let current=trSite(origin),trip=null,follow=false,auto=true,grid='auto';
  travelActor={account:900000001,character:'You'};
  travelLedger=RFTravelCore.empty(SURVEY_DATA.revision);
@@ -140,7 +160,7 @@
   if($('ct-panel').hidden)return;
   const pos=livingCoords(trState());if(!pos)return;
   const [lat,lon]=pos,c=geoClimate(lat,lon),w=RFWeather.at(lat,lon);
-  $('ct-report').textContent=(trip?'En route':current.name)+' · '+geoClock(geoTimeZone(lon)).slice(11)+'\n'+w.temperature.toFixed(1)+' °C · '+w.condition.replaceAll('-',' ')+' · '+Math.round(w.windSpeed)+' km/h\n'+c.name+' · mean '+c.mean.toFixed(1)+' °C';
+  $('ct-report').textContent=(trip?'En route':start?start.place.name+' · '+current.name:current.name)+' · '+geoClock(geoTimeZone(lon)).slice(11)+'\n'+w.temperature.toFixed(1)+' °C · '+w.condition.replaceAll('-',' ')+' · '+Math.round(w.windSpeed)+' km/h\n'+c.name+' · mean '+c.mean.toFixed(1)+' °C';
   $('ct-height').value=$('strength').value;
   $('ct-lod').value=$('terrainLOD').value;
   if(!$('terminator').checked){$('ct-sun').value='0';window.ctSunOffset=0}
@@ -151,12 +171,12 @@
  $('ct-world').onclick=()=>panel($('ct-panel').hidden);
  document.addEventListener('pointerdown',e=>{if(!dock.contains(e.target))panel(false)},true);
  document.addEventListener('keydown',e=>{if(e.key==='Escape')panel(false)});
- function locate(){panel(false);RF26_closeTicket();officeClose();destinationClose();trLocate();follow=!!trip}
+ function locate(){panel(false);if(start&&!trip){civFocus(start.site.id);return;}RF26_closeTicket();officeClose();destinationClose();trLocate();follow=!!trip}
  $('ct-locate').onclick=locate;
  function refresh(){
-  restart.disabled=!!trip;realmChoice.disabled=!!trip;
+  restart.disabled=!!trip;visit.hidden=!start||!!trip;
   invalidate();trRender();request();
-  $('ct-locate').textContent=trip?'◈ Follow '+trip.stages.at(-1).to.name:'◈ '+current.name;
+  $('ct-locate').textContent=trip?'◈ Follow '+trip.stages.at(-1).to.name:'◈ '+(start?start.place.name:current.name);
   $('ct-locate').setAttribute('aria-label',trip?'Follow journey':'Locate preview traveller in '+current.name);
  }
  function quote(q,from){
@@ -178,7 +198,7 @@
  }
  function depart(j){
   if(trip)return;
-  current=j.from;const at=Date.now(),stages=j.stages||[j];
+  start=null;current=j.from;const at=Date.now(),stages=j.stages||[j];
   let cursor=at;
   for(const stage of stages){
    stage.at=cursor;cursor+=Math.round(stage.hours*3600000*stage.weather.factor);stage.eta=cursor;
@@ -211,7 +231,7 @@
  const validate=officeValidate,render=RF2_renderRoutes;
  officeValidate=function(){validate();office();ticketLedger(officeSelected!==''?officePlans[Number(officeSelected)]:null)};
  RF2_renderRoutes=function(){render();tickets()};
- refresh();report();if(requested&&charterOrigin(requested))requestAnimationFrame(()=>civFocus(origin.id));
+ refresh();report();if(start)requestAnimationFrame(()=>civFocus(origin.id));
  setInterval(()=>{
   if(trip){
    trStateTick=-1;
