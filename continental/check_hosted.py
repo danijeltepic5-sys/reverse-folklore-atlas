@@ -5,7 +5,7 @@ subprocess.run(['python','continental/hosted.py'],check=True)
 out=Path('screens');out.mkdir(exist_ok=True)
 domain='https://danijeltepic5-sys.github.io/reverse-folklore-atlas/'
 forum='https://reverse-folklore.forumotion.me/forum'
-shell="""<style>body{margin:0}iframe{width:100%;height:100%;border:none}</style><script>
+shell="""<meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}iframe{width:100%;height:100%;border:none}</style><script>
 window.addEventListener('message',e=>{
  if(e.data.type!=='rf-travel-rpc-v1')return;
  if(e.data.action!=='state')throw Error('Unexpected operation');
@@ -34,6 +34,7 @@ with sync_playwright() as p:
    frame.wait_for_function("()=>window.RF2Diagnostics?.().worldReady && dispatchState().points?.length")
    assert frame.evaluate("RF2Diagnostics().current===2&&!window.ctPosition&&!document.querySelector('#ct-entry')")
    frame.locator('#ct-world').click()
+   frame.locator("#ct-spin").uncheck()
    page.screenshot(path=out/(name+'-world.png'))
    frame.locator('#ct-world').click()
    frame.locator('.dispatch-point[data-id="2"]').first.click()
