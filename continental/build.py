@@ -125,6 +125,7 @@ if(!desired&&a.terminal){for(let k=.9;k>=0&&!desired;k-=.1)desired=spherePoint(k
 patch('if(!coords)continue;if(row.strength!==civFrame.strength)',"if(!coords)continue;if(self&&window.ctShip&&s?.journey?.mode==='ship'){row.surface=window.ctShip;row.strength=civFrame.strength;}else if(row.strength!==civFrame.strength)")
 patch("p[0].toFixed(1)}px,${(p[1]-offset).toFixed(1)", "p[0].toFixed(2)}px,${(p[1]-offset).toFixed(2)")
 patch("$('passage-fill').style.width=pct+'%';","$('passage-fill').style.transform='scaleX('+(pct/100)+')';")
+patch("const from=kind==='land'?current:root.id;","const from=kind==='land'?(dispatch.landOrigin??current):root.id;")
 patch("rfOfficeStaff(panel);officeValidate();request();};panel.append(row);","rfOfficeStaff(panel);officeValidate();if(dispatch.pending){steadyInspect();cameraMoving=false;officeDraw()}framePassage();request();};panel.append(row);")
 patch("RF2_liveSelected=q;RF2_notice='';RF2_renderRoutes();request();","RF2_liveSelected=q;RF2_notice='';RF2_renderRoutes();framePassage();request();")
 patch("const spinning=$('spin').checked","const spinning=!window.ctFocus&&!RF2_liveSelected&&$('spin').checked")

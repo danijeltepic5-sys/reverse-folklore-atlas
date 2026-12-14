@@ -113,7 +113,8 @@ function dispatchBuild(root,kind){
  }
  $('office-routes').scrollTop=0;
 }
-function officeOpen(site,kind){
+function officeOpen(site,kind,origin=null){
+ dispatch.landOrigin=origin;
  if(!site)return;
  RF26_closeTicket();steadyInspect();destinationClose();atlasHide();
  document.querySelectorAll('.rf2-expanded').forEach(e=>e.classList.remove('rf2-expanded'));
@@ -182,6 +183,13 @@ function RF25_project(r,f,direction){
  flush();return parts;
 }
 function dispatchService(from,to,mode){
+ if(mode==='foot'||mode==='carriage'){
+  const end=civLocation(to);if(!end)return false;
+  officeOpen(end,'land',from);
+  const i=officePlans.findIndex(p=>p.mode===mode&&p.to.id===to);
+  if(i>=0)$('office-routes').querySelectorAll('.office-route')[i]?.click();
+  return true;
+ }
  const kind={railway:'station',ship:'port',portal:'portal'}[mode];
  if(!kind)return false;
  const hub=dispatchIndex().find(a=>a.x.id===from);
@@ -212,7 +220,7 @@ function framePassage(focus=RF23_view()){
   else if(box.top>screen.top+h*.25)B=box.top-screen.top;
   else T=box.bottom-screen.top;
  }else{T+=Math.min(83,h*.21);B-=46}
- const cx=(L+R)/2,cy=(T+B)/2,fw=Math.max(50,(R-L)*.8),fh=Math.max(50,(B-T)*.76);
+ let cx=(L+R)/2;const cy=(T+B)/2,fw=Math.max(50,(R-L)*.8),fh=Math.max(50,(B-T)*.76);
  const pts=route.samples.map(s=>s.visual),mid=trNorm(pts[0].map((x,i)=>x+pts.at(-1)[i]));
  const radius=pts.reduce((a,p)=>a+Math.hypot(...p),0)/pts.length;
  const focal=d/(2*Math.tan(Math.PI/12)),d0=Math.hypot(1,focal/(d*.43));
@@ -234,7 +242,7 @@ function framePassage(focus=RF23_view()){
    }
    const dx=cx-(left+right)/2,dy=(top+bottom)/2-cy;
    if(Math.abs(dx)+Math.abs(dy)<1||j===5){
-    if(right-left<=fw&&bottom-top<=fh&&Math.abs(dx)+Math.abs(dy)<8)return {x:x/w,y:y/h,z};
+    if(left>L+16&&right<R-16&&right-left<=fw&&bottom-top<=fh&&Math.abs(dx)+Math.abs(dy)<8)return {x:x/w,y:y/h,z};
     return;
    }
    x+=dx;y+=dy;
@@ -244,10 +252,15 @@ function framePassage(focus=RF23_view()){
  try{
   basis=original.slice();
   let lo=1,hi=24;
-  best=test(lo);
+  // On wide screens the free area's centre may lie outside the globe at 1x.
+  // Try the nearest achievable centre and keep the entire path inside the margins.
+  for(let i=0;i<=10&&!best;i++){
+   cx=(L+R)/2+(w-L-R)*i/20;
+   lo=1;hi=24;best=test(lo);
   for(let i=0;i<12;i++){
    const z=(lo+hi)/2,a=test(z);
    if(a){best=a;lo=z}else hi=z;
+  }
   }
  }finally{basis=original}
  const {x,y,z}=best||{x:0,y:0,z:1};
