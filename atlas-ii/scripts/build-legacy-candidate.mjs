@@ -7,6 +7,15 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const BASE='b81f3683dfff7ad1d0cd38869144e365e1982964';
 const root=fileURLToPath(new URL('../../',import.meta.url));
+// Optional compact backing store. Keep the exact on-demand transformation as index.html.
+function compact(input){
+ const allocation='setupTex(atlas,canStream?2048:1,canStream?2048:1';
+ const sampler=/258\.\+vec2\(1\.\)\+fract\((?:cell|c)\)\*256\.\)\/2048\./g;
+ if(input.split(allocation).length!==2||input.match(sampler)?.length!==6||!input.includes('CAP=49')||!input.includes('ready.length>=6'))throw Error('Unexpected page layout');
+ return input.replace(allocation,allocation.replaceAll('2048','1806'))
+  .replace(sampler,expr=>expr.replace('2048','1806'))
+  .replace('ready.length>=6','ready.length+inflight.size>=(mobileDevice?3:6)');
+}
 const outputDir=resolve(root,'atlas-ii/generated-candidate');
 const readSource=path=>execFileSync('git',['show',BASE+':'+path],{cwd:root,maxBuffer:64*1024*1024});
 function transform(html,scripts){
@@ -98,6 +107,7 @@ try{
   inventory.push({path,bytes:buf.length,sha256:sha256(buf)});
  }
  writeFileSync(resolve(stage,'index.html'),result.output,{flag:'wx'});
+ if(process.argv.includes('--compact'))writeFileSync(resolve(stage,'compact.html'),compact(result.output),{flag:'wx'});
  const canon={};
  for(const path of ['world.json','travel.json']){const bytes=readSource(path);writeFileSync(resolve(stage,path),bytes,{flag:'wx'});canon[path]=sha256(bytes);}
  const manifest={baseline:BASE,legacyInitialSourceBytes:raw.reduce((n,b)=>n+b.length,0),candidateHtmlBytes:Buffer.byteLength(result.output),assetCount:inventory.length,regional8K:512,regional16K:2048,changedSourceLines:result.changedLines,canonicalFiles:canon,assets:inventory};
