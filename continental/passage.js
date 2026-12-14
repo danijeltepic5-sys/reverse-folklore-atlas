@@ -1,13 +1,13 @@
 (function(){
- if(rfEmbedded||window.parent!==window||location.protocol!=='file:')return;
+ if(rfEmbedded||window.parent!==window||!['file:','content:'].includes(location.protocol))return;
  const view=$('view'), dock=document.createElement('div');
  dock.id='ct-dock';
  dock.innerHTML=`<button id="ct-locate" title="Centre the map on your preview traveller"></button><button id="ct-world" aria-expanded="false">World</button>
  <section hidden id="ct-panel"><strong>Imperial Observatory</strong><p id="ct-report"></p>
  <label>Map<select id="ct-map"><option value="auto">Flags → terrain</option></select></label>
  <label>Grid<select id="ct-grid"><option value="auto">Adaptive</option><option value="off">Hidden</option></select></label>
- <label>Relief<select id="ct-lod"></select></label>
- <div id="ct-switches"></div><small id="ct-stats"></small></section>`;
+ <label>Height<select id="ct-height"></select></label><label>Geometry<select id="ct-lod"></select></label>
+ <label>Sunlight<select id="ct-sun"><option value="0">Real time</option><option value="6">Preview +6 h</option><option value="12">Preview +12 h</option><option value="18">Preview +18 h</option></select></label><div id="ct-switches"></div><small id="ct-stats"></small></section>`;
  view.append(dock);
  const origin=political.locations.find(x=>x.source==='f8'&&!x.parent)||civLocation(1);
  let current=trSite(origin),trip=null,follow=false,auto=true,grid='auto';
@@ -17,10 +17,16 @@
  const invalidate=()=>{trStateTick=steadyTick=-1};
  invalidate();
  window.ctPosition=()=>current.id;
+ window.ctPortAudit=()=>{
+  const ports=officeTerminals().filter(x=>x.kind==='port'&&RF25_PORTS.has(x.id));
+  const seen=new Set(ports.map(p=>p.id));
+  return {missing:[...RF25_PORTS].filter(id=>!seen.has(id)),count:seen.size,
+   noSailings:ports.filter(x=>!officeAvailable(x,'port').length).map(x=>x.id)};
+ };
  window.ctReadout=()=>({
   site:current.id,coords:livingCoords(trState()),mode:trip?.mode,progress:trState().progress,
   waterMs,waterActive,materialReady,rotation:Array.from(rotation()),spin:$('spin').checked,
-  solar:$('terminator').checked,grid:territoryKey(),map:$('pol-map').value,
+  sun:Array.from(fxSunWorld),height:$('strength').value,tiles:cache.size,solar:$('terminator').checked,grid:territoryKey(),map:$('pol-map').value,
   triangles:lodTotalTriangles(),lodError,level:lodDetail,
   weather:trip?.weather,weatherRules:{storm:passageEffect('ship',{condition:'thunderstorm'},0).factor,
   railSnow:passageEffect('railway',{condition:'snow'},0).factor}
@@ -50,6 +56,9 @@
  $('ct-grid').onchange=e=>{grid=e.target.value;change('grid',grid!=='off');if(grid!=='off')change('density',grid==='auto'?(zoom>3.8?'32':'16'):grid)};
  $('density').addEventListener('change',e=>{if(e.isTrusted)$('ct-grid').value=grid=e.target.value});
  $('ct-lod').onchange=e=>change('terrainLOD',e.target.value);
+ select('ct-height','strength');change('strength','0.04');$('ct-height').value='0.04';
+ $('ct-height').onchange=e=>change('strength',e.target.value);
+ $('ct-sun').onchange=e=>{window.ctSunOffset=Number(e.target.value)*3600000;change('terminator',true);report()};
  const toggles=['terminator','spin','waterIdle','relief','ocean','motion'];
  for(const [i,label] of ['Day & night','Rotation','Moving water','Relief','Ocean','Animation'].entries()){
   const id=toggles[i],l=document.createElement('label');
@@ -58,7 +67,7 @@
   $('ct-'+id).onchange=e=>{change(id,e.target.checked)};
  }
 
- $('density').value='16';$('grid').checked=true;
+ $('regionalDetail').checked=true; $('density').value='16';$('grid').checked=true;
  const light=document.querySelector('#rf2-transport .rf2-primary:last-of-type');
  function report(){
   if(light&&/chart|day & night/i.test(light.textContent))light.textContent=$('terminator').checked?'◐  Local day & night':'☼  Daylight chart';
@@ -66,6 +75,9 @@
   const pos=livingCoords(trState());if(!pos)return;
   const [lat,lon]=pos,c=geoClimate(lat,lon),w=RFWeather.at(lat,lon);
   $('ct-report').textContent=(trip?'En route':current.name)+' · '+geoClock(geoTimeZone(lon)).slice(11)+'\n'+w.temperature.toFixed(1)+' °C · '+w.condition.replaceAll('-',' ')+' · '+Math.round(w.windSpeed)+' km/h\n'+c.name+' · mean '+c.mean.toFixed(1)+' °C';
+  $('ct-height').value=$('strength').value;
+  $('ct-lod').value=$('terrainLOD').value;
+  if(!$('terminator').checked){$('ct-sun').value='0';window.ctSunOffset=0}
   for(const id of toggles)$('ct-'+id).checked=$(id).checked;
   $('ct-stats').textContent=$('pol-map').value+' · '+($('grid').checked?$('density').selectedOptions[0].text:'grid hidden')+' · '+lodTotalTriangles().toLocaleString('en-US')+' terrain triangles';
  }
