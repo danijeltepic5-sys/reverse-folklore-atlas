@@ -1,0 +1,36 @@
+name: Atlas acceptance (isolated)
+on:
+  push:
+    branches: [atlas-ii-visuals]
+    paths:
+      - 'atlas-ii/**'
+      - '.github/workflows/atlas-acceptance.yml'
+permissions:
+  contents: read
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Source baseline contract
+        run: node atlas-ii/scripts/audit-baseline.mjs
+      - name: Install browser tooling
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Comparative browser smoke test
+        run: node atlas-ii/scripts/compare-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-comparison
+          path: atlas-acceptance-output/
+          if-no-files-found: warn
+          retention-days: 7
