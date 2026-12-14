@@ -37,6 +37,13 @@ The browser check accelerates the final arrival clock after recording movement. 
 
 - The renderer and touch targets share the same projected points. Never duplicate the network with floating pins or stems. Nearby stops share a selector, and services at the same stop have individual tabs. A city's Registers button opens its location page.
 - At Londra test Gate, Rail, Registers and Docks. Docks should move the camera to the physical port at 48. Select a train, ship or gate from Tickets and confirm the matching service is preselected after the camera settles.
-- The instrument face, frame and background follow the transport type. The drawer enters from below on phones and from the side on wide screens. Its end stop uses a damped rebound. Respect reduced motion.
+- The instrument face, frame and background follow the transport type. The drawer enters from below in phone portrait and from the right in landscape and desktop layouts. Its end stop uses a damped rebound. Respect reduced motion.
 - The rail gradient uses the globe light direction. The route projection rejects the far side before perspective division, then trims segments wholly outside the viewport. Keep both endpoints of segments that intersect the viewport boundary. The direction of travel controls segment ordering.
 - Run the build and check scripts together. Inspect the actual screenshots, the difference between map point and hit-centre coordinates, and drawer coverage of the departure. The recorded layout and paint counts describe browser activity only. They do not establish frame rates on physical phones.
+
+## Compact travel and maritime motion
+
+- The portrait phone tray uses horizontal scrolling and snap positions for the tickets. Keep the selected service, its forecast, the booking action and the register visible. Landscape uses a shorter right-hand compartment with vertical scrolling. Check a 390 × 844 screen and rotate to 780 × 360.
+- Keep the original metallic progress track and endpoints with theme-specific treatments for sea, railway, gate and road. The preview duration is accelerated and carries no real fare.
+- During a simulated sailing, calculate position by distance along the same sampled 3D line used for maritime ink. Reverse the samples when travelling from B to A. The follow camera and player marker share a single point. Manual camera movement releases follow and keeps the marker moving independently of full globe redraws.
+- The ledger and progress text continue to update independently. Never drive camera movement from a one-second ledger poll. The current ship interpolation is scoped to the standalone preview. Verify the forum handoff separately before a release.
