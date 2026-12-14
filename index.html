@@ -394,7 +394,11 @@ html.rf-stage-embed #iae-lab .iae-drawer.is-open{transform:translate(-50%,0)!imp
 #iae-lab #view .dispatch-point:focus-visible{outline:1px solid #fff4ce}
 #iae-lab #view .dispatch-point[hidden]{display:none!important}
 #iae-lab #view.dispatch-open :is(.rf2-right,.rf2-mobile,#ct-dock,#iae-open,.rf2-left){visibility:hidden!important}
-#iae-lab #view.dispatch-open #transport-markers button{pointer-events:none}
+#iae-lab #view #transport-markers .dispatch-point{pointer-events:auto!important;appearance:none;transition:none!important;touch-action:none;z-index:1}
+#iae-lab #view #transport-markers .dispatch-point:disabled{pointer-events:none!important}
+#iae-lab #view .living-face [hidden]{display:none!important}
+#iae-lab #view .living-face img:not([hidden]){display:block;width:100%;height:100%;object-fit:cover}
+#iae-lab #view #travel-pin,#iae-lab #view #travel-pin *{pointer-events:none!important}
 #iae-lab #view #transport-popup{--accent:#f5ce84;--plate:#382618;--rivet:#fae6ae;--dx:108%;--dy:0%;--kick:-9px;--lift:0px;position:absolute;left:auto;top:50%;bottom:auto;right:12px;translate:0 -50%;transform:none;z-index:65;box-sizing:border-box;width:min(384px,96%);height:min(515px,95%);max-height:none;padding:4px;border-radius:13px;box-shadow:inset 0 0 0 1px #fff7c86b,0 8px 20px #000b,0 2px 0 2px #161918;animation:drawer-run 580ms both,office-sheen 12s linear infinite}
 #iae-lab #view #transport-popup:after{display:none}
 #iae-lab #view #transport-popup[data-kind=port]{--plate:#142f49;--accent:#b5e2f7;--rivet:#f5fbff}
@@ -2166,7 +2170,7 @@ const livingNodes=new Map(),livingPaths=new WeakMap();let livingLedger=null,livi
 function livingCoords(s){const j=s?.journey,from=trCoords(trResolve(s?.current))||(Number.isFinite(s?.current?.lat)&&Number.isFinite(s?.current?.lon)?[s.current.lat,s.current.lon]:null);if(s?.status!=='in-transit'||j?.mode==='portal'||!(j?.geoPath?.length||j?.path?.length))return from;let data=livingPaths.get(j);if(!data){const a=trCoords(trResolve(j.from)),b=trCoords(trResolve(j.to));let pts=j.geoPath?.length?j.geoPath.map(p=>civDirection(...p)):j.path.map(trUnit);if(!j.geoPath?.length){if(a)pts[0]=civDirection(...a);if(b){if(pts.length===1)pts.push(civDirection(...b));else pts[pts.length-1]=civDirection(...b);}}const lengths=[0];for(let i=1;i<pts.length;i++)lengths.push(lengths[i-1]+trKm(pts[i-1],pts[i]));data={pts,lengths};livingPaths.set(j,data);}const {pts,lengths}=data;if(pts.length<2)return trGeo(pts[0]);const d=s.progress*lengths[lengths.length-1];let i=1;while(i<lengths.length-1&&lengths[i]<d)i++;const t=clamp((d-lengths[i-1])/Math.max(.000001,lengths[i]-lengths[i-1]),0,1);return trGeo(pts[i-1].map((v,k)=>v+(pts[i][k]-v)*t));}
 function livingURL(v){try{const u=new URL(v,DEST_FORUM);return v&&u.protocol==='https:'?u.href:'';}catch(_){return '';}}
 let steadyTick=-1,steadyLedger=null,steadyActor=null,steadyRows=[];
-function trPin(){if(!travelReady)return;const layer=$('travel-pin'),own=trState();if(livingLedger!==travelLedger){livingLedger=travelLedger;const a=new Map();for(const e of travelLedger.events)a.set(RFTravelCore.actor(e.actor),e.actor);livingActors=[...a.values()];}const used=new Set(),now=Date.now(),tick=Math.floor(now/1000);if(tick!==steadyTick||steadyLedger!==travelLedger||steadyActor!==travelActor){const actors=new Map(livingActors.map(a=>[RFTravelCore.actor(a),a]));if(travelActor)actors.set(RFTravelCore.actor(travelActor),travelActor);steadyTick=tick;steadyLedger=travelLedger;steadyActor=travelActor;steadyRows=[...actors].map(([key,a])=>{const self=travelActor&&key===RFTravelCore.actor(travelActor),s=self?own:RFTravelCore.state(travelLedger,a,now);return {key,a,self,s,coords:livingCoords(s),surface:null,strength:null};});}layer.hidden=!civFrame||surveyOpen||!!cityCurrent;if(layer.hidden)return;const occupied=[];for(const row of steadyRows){const {key,a,self,s,coords}=row;if(!coords)continue;if(self&&window.ctShip&&['railway','ship'].includes(s?.journey?.mode)){row.surface=window.ctShip;row.strength=civFrame.strength;}else if(row.strength!==civFrame.strength){row.strength=civFrame.strength;if(s?.status==='in-transit'){const d=civDirection(...coords),hit=surveyPickRay([d.map(v=>2*v),d.map(v=>-v)],row.strength,true);row.surface=d.map(v=>v*((hit?Math.hypot(...hit.point):1)+.00025));}else row.surface=civSurface(...coords,row.strength);}const p=civProject(row.surface,civFrame);if(!p||p[0]<0||p[1]<0||p[0]>civFrame.cw||p[1]>civFrame.ch)continue;used.add(key);let n=livingNodes.get(key);if(!n){n=document.createElement('div');n.className='living-pin';n.innerHTML='<span class="living-face"><img alt=""><b></b></span><span class="living-name"></span>';layer.append(n);livingNodes.set(key,n);}const url=livingURL(a.avatar||(self?livingAvatar:'')),img=n.querySelector('img'),fallback=n.querySelector('b');if(img.dataset.url!==url){img.dataset.url=url;img.hidden=!url;fallback.hidden=!!url;img.onerror=()=>{img.hidden=true;fallback.hidden=false;};if(url)img.src=url;else img.removeAttribute('src');}const sig=a.character+'|'+trSummary(s)+'|'+(s?.journey?.mode||'present');if(n.dataset.info!==sig){n.dataset.info=sig;fallback.textContent=a.character.slice(0,2).toUpperCase();n.querySelector('.living-name').textContent=a.character;n.title=a.character+' · '+trSummary(s);n.dataset.mode=s?.journey?.mode||'present';}const c=s?.status!=='in-transit'&&civFrame.clusters?.get(urbanParent(trResolve(s?.current)));if(c){const q=urbanSlot(c,14);p[0]=q[0];p[1]=q[1];}n.classList.toggle('urban-satellite',!!c);let offset=0;while(!c&&occupied.some(q=>Math.abs(q[0]-p[0])<36&&Math.abs(q[1]-(p[1]-offset))<42))offset+=44;occupied.push([p[0],p[1]-offset]);const pos=`translate(${p[0].toFixed(2)}px,${(p[1]-offset).toFixed(2)}px) translate(-50%,${c?'-50%':'-100%'})`;if(n.style.transform!==pos)n.style.transform=pos;n.hidden=false;}for(const [key,n] of livingNodes)if(!used.has(key))n.hidden=true;}
+function trPin(){if(!travelReady)return;const layer=$('travel-pin'),own=trState();if(livingLedger!==travelLedger){livingLedger=travelLedger;const a=new Map();for(const e of travelLedger.events)a.set(RFTravelCore.actor(e.actor),e.actor);livingActors=[...a.values()];}const used=new Set(),now=Date.now(),tick=Math.floor(now/1000);if(tick!==steadyTick||steadyLedger!==travelLedger||steadyActor!==travelActor){const actors=new Map(livingActors.map(a=>[RFTravelCore.actor(a),a]));if(travelActor)actors.set(RFTravelCore.actor(travelActor),travelActor);steadyTick=tick;steadyLedger=travelLedger;steadyActor=travelActor;steadyRows=[...actors].map(([key,a])=>{const self=travelActor&&key===RFTravelCore.actor(travelActor),s=self?own:RFTravelCore.state(travelLedger,a,now);return {key,a,self,s,coords:livingCoords(s),surface:null,strength:null};});}layer.hidden=!civFrame||surveyOpen||!!cityCurrent;if(layer.hidden)return;const occupied=[];for(const row of steadyRows){const {key,a,self,s,coords}=row;if(!coords)continue;if(self&&window.ctShip&&['railway','ship'].includes(s?.journey?.mode)){row.surface=window.ctShip;row.strength=civFrame.strength;}else if(row.strength!==civFrame.strength){row.strength=civFrame.strength;if(s?.status==='in-transit'){const d=civDirection(...coords),hit=surveyPickRay([d.map(v=>2*v),d.map(v=>-v)],row.strength,true);row.surface=d.map(v=>v*((hit?Math.hypot(...hit.point):1)+.00025));}else row.surface=civSurface(...coords,row.strength);}const p=civProject(row.surface,civFrame);if(!p||p[0]<0||p[1]<0||p[0]>civFrame.cw||p[1]>civFrame.ch)continue;used.add(key);let n=livingNodes.get(key);if(!n){n=document.createElement('div');n.className='living-pin';n.innerHTML='<span class="living-face"><img alt=""><b></b></span><span class="living-name"></span>';layer.append(n);livingNodes.set(key,n);}const url=livingURL(a.avatar||(self?livingAvatar:'')),img=n.querySelector('img'),fallback=n.querySelector('b');if(img.dataset.url!==url){img.referrerPolicy='no-referrer';img.dataset.url=url;img.hidden=!url;fallback.hidden=!!url;img.onerror=()=>{img.hidden=true;fallback.hidden=false;};if(url)img.src=url;else img.removeAttribute('src');}const sig=a.character+'|'+trSummary(s)+'|'+(s?.journey?.mode||'present');if(n.dataset.info!==sig){n.dataset.info=sig;fallback.textContent=a.character.slice(0,2).toUpperCase();n.querySelector('.living-name').textContent=a.character;n.title=a.character+' · '+trSummary(s);n.dataset.mode=s?.journey?.mode||'present';}const c=s?.status!=='in-transit'&&civFrame.clusters?.get(urbanParent(trResolve(s?.current)));if(c){const q=urbanSlot(c,14);p[0]=q[0];p[1]=q[1];}n.classList.toggle('urban-satellite',!!c);let offset=0;while(!c&&occupied.some(q=>Math.abs(q[0]-p[0])<36&&Math.abs(q[1]-(p[1]-offset))<42))offset+=44;occupied.push([p[0],p[1]-offset]);const pos=`translate(${p[0].toFixed(2)}px,${(p[1]-offset).toFixed(2)}px) translate(-50%,${c?'-50%':'-100%'})`;if(n.style.transform!==pos)n.style.transform=pos;n.hidden=false;}for(const [key,n] of livingNodes)if(!used.has(key))n.hidden=true;}
 
 function trRegisterURL(v){try{const u=new URL(v,DEST_FORUM);return v&&u.origin===DEST_FORUM&&/^\/f\d+(?:[-/]|$)/.test(u.pathname)&&!u.username&&!u.password?u.href:'';}catch(_){return '';}}
 async function trLoadShared(){if(!hostedTravel||hostedLedgerBusy)return;hostedLedgerBusy=true;const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),10000);try{const r=await fetch(new URL('travel.json',location.href),{cache:'no-cache',credentials:'omit',signal:ctl.signal});if(!r.ok)throw Error('HTTP '+r.status);const raw=await r.text();if(raw.length>5000000)throw Error('Ledger too large');const next=RFTravelCore.parse(raw,SURVEY_DATA.revision);if(hostedLedgerLoaded&&travelLedger.events.some((e,i)=>JSON.stringify(e)!==JSON.stringify(next.events[i])))throw Error('Published history changed unexpectedly');travelLedger=next;hostedLedgerLoaded=true;hostedLedgerStatus='Published ledger · read-only';}catch(e){hostedLedgerStatus=hostedLedgerLoaded?'Published ledger · stale, read-only':'Published ledger unavailable · read-only';}finally{clearTimeout(timer);hostedLedgerBusy=false;trRender();request();}}
@@ -2439,7 +2443,7 @@ function dispatchIndex(){
 function dispatchPoints(f,focus){
  dispatch.counts.layouts++;
  const hits=[],prior=dispatch.owners,owners=new Map();
- const gap=15+21*smooth(clamp((zoom-1)/1.15,0,1));
+ const gap=19+25*smooth(clamp((zoom-1)/1.15,0,1));
  const active=officeSite&&RF27_officeDeparture(officeSite,officeKind)?.id;
  const rows=dispatchIndex();
  const chosen=active&&rows.find(a=>a.x.id===active);
@@ -2468,11 +2472,19 @@ function dispatchPoints(f,focus){
   const row=hit.members[0];let b=row.button;
   if(!b){
    b=row.button=document.createElement('button');b.type='button';b.className='dispatch-point';b.dataset.id=hit.x.id;
-   b.addEventListener('click',()=>{if(!b.hidden&&!b._drag)dispatchSelect(b._group[0].sites[0],b._group)});
-   b.onpointerdown=e=>{b._drag=false;b._start=e;pauseSpin();clearPan();try{b.setPointerCapture(e.pointerId)}catch{}};
+   b.addEventListener('click',e=>{if(e.detail&&performance.now()-b._handled<700)return;
+   if(!b.hidden&&!b.disabled&&(!e.detail||!b._drag))dispatchSelect(b._group[0].sites[0],b._group)});
+   b.onpointerdown=e=>{if(e.button!==0)return;b._drag=false;b._start=e;b._press=b._group;pauseSpin();clearPan();try{b.setPointerCapture(e.pointerId)}catch{}};
    b.onpointermove=e=>{const a=b._start;if(!a||a.pointerId!==e.pointerId||b._drag||Math.hypot(a.clientX-e.clientX,a.clientY-e.clientY)<7)return;
     b._drag=true;cv.dispatchEvent(new PointerEvent('pointerdown',a));cv.dispatchEvent(new PointerEvent('pointermove',e))};
-   b.onpointerup=b.onpointercancel=()=>{b._start=null};
+   b.onpointerup=e=>{
+    const a=b._start; b._start=null;
+    if(!a||a.pointerId!==e.pointerId)return;
+    b._handled=performance.now();
+    if(b._drag){cv.dispatchEvent(new PointerEvent('pointerup',e));return}
+    if(Math.hypot(a.clientX-e.clientX,a.clientY-e.clientY)<9){e.preventDefault();dispatchSelect(b._press[0].sites[0],b._press)}
+   };
+   b.onpointercancel=e=>{if(b._drag)cv.dispatchEvent(new PointerEvent('pointercancel',e));b._start=null};
    b.onwheel=e=>{e.preventDefault();cv.dispatchEvent(new WheelEvent('wheel',e))};
    layer.append(b);officeNodes.push(b);
   }
@@ -2553,7 +2565,8 @@ function officeOpen(site,kind,origin=null,search=null){
  if(kind==='portal')$('office-title').textContent=root.name;
  if(kind==='station')$('office-title').textContent=site.name.replace(/ railway station$/i,'');
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches||!$('motion').checked;
- dispatch.pending=true;
+ dispatch.pending=true;dispatch.deadline=performance.now()+580;
+ clearTimeout(dispatch.timer);dispatch.timer=setTimeout(()=>{if(dispatch.pending)officeDraw()},600);
  if(kind==='station'&&officePlans[0]?.legs){
   $('office-title').textContent=root.name;
   $('office-kicker').textContent=search&&search.id!==root.id?'Closest stop for '+search.name:'Route estimate';
@@ -2573,8 +2586,7 @@ function officeOpen(site,kind,origin=null,search=null){
 }
 function officeDraw(){
  if(!officeSite||!dispatch.pending)return;
- if(zoomAnchor?.flightStart!=null||Math.abs(Math.log(zoom/targetZoom))>.009){request();return}
- if(zoomAnchor&&cameraMoving){request();return}
+ if(performance.now()<dispatch.deadline&&(zoomAnchor?.flightStart!=null||Math.abs(Math.log(zoom/targetZoom))>.009||zoomAnchor&&cameraMoving)){request();return}
  dispatch.pending=false;officeShown=true;
  const d=$('transport-popup');d.hidden=false;
  const chosen=$('office-routes').querySelector('[aria-pressed=true]');
@@ -2978,8 +2990,8 @@ function RF25_paint(t){
  const near=smooth(clamp((zoom-1)/1.15,0,1));
  for(const row of nodes)if(row.shown){
   c.globalAlpha=row.opacity;
-  const px=(row.selected?1.95:row.minor?1.44:1.68)+.62*smooth(clamp((zoom-2.15)/2.35,0,1));
-  RF23_drawNode(c,row.p,row.shown,row.capital,row.selected,.53+(px-.53)*near);
+  const px=(row.shown==='railway'&&!row.capital?3.25:2.4);
+  RF23_drawNode(c,row.p,row.shown,row.capital,row.selected,.66+(px-.66)*near);
  }
  c.globalAlpha=1;
 }
@@ -3059,7 +3071,20 @@ const rfPendingRPC=new Map();
 function rfAtlasRPC(action,args={}){return new Promise((resolve,reject)=>{const token=crypto.randomUUID(),timeout=setTimeout(()=>{rfPendingRPC.delete(token);reject(Error('Registry response timed out. Retry the same ticket.'));},15000);rfPendingRPC.set(token,{resolve,reject,timeout});window.parent.postMessage({type:'rf-travel-rpc-v1',action,token,...args},DEST_FORUM);});}
 window.addEventListener('message',e=>{if(e.origin!==DEST_FORUM||e.source!==window.parent||e.data?.type!=='rf-travel-rpc-result-v1')return;const d=e.data,p=rfPendingRPC.get(d.token);if(!p)return;rfPendingRPC.delete(d.token);clearTimeout(p.timeout);if(d.ok)p.resolve(d.result);else p.reject(Error(d.error||'Registry unavailable'));});
 function rfNow(){return rfTravelClock?rfTravelClock+Math.max(0,performance.now()-rfTravelPerf):Date.now();}
-function rfAcceptTravel(v){if(!v||typeof v.worldRevision!=='string'||!Array.isArray(v.events)||!Array.isArray(v.routes)||!v.actor||!Number.isSafeInteger(v.actor.account)||!Number.isFinite(v.server_now))throw Error('Incompatible Treasury travel data');const previous=rfTravel&&JSON.stringify([rfTravel.current,rfTravel.in_transit,rfTravel.balance,rfTravel.enabled,rfTravel.routes.map(x=>[x.id,x.version])]);const next=JSON.stringify([v.current,v.in_transit,v.balance,v.enabled,v.routes.map(x=>[x.id,x.version])]);rfTravel=v;rfTravelClock=v.server_now;rfTravelPerf=performance.now();travelUser=v.actor.account;travelActor={...v.actor};travelLedger={schema:RFTravelCore.schema,worldRevision:SURVEY_DATA.revision,events:v.events};hostedLedgerLoaded=true;hostedLedgerStatus='Imperial Treasury · live tickets';$('travel-account').value=travelUser;$('travel-character').value=travelActor.character;trRender();if(officeSite&&previous!==next&&!rfTicketBusy)officePopulate();if(!rfTicketBusy)RF2_refreshOffice();request();}
+let portraitAccount=0,portraitTime=-Infinity;
+function refreshPortrait(){
+ if(!rfEmbedded||!travelUser)return;
+ if(portraitAccount!==travelUser){portraitAccount=travelUser;livingAvatar='';portraitTime=-Infinity}
+ if(performance.now()-portraitTime<25000)return;
+ portraitTime=performance.now();
+ window.parent.postMessage({type:'rf-atlas-portrait-request',account:travelUser},DEST_FORUM);
+}
+window.addEventListener('message',e=>{
+ if(!rfEmbedded||e.source!==window.parent||e.origin!==DEST_FORUM||e.data?.type!=='rf-atlas-portrait'||!travelUser||e.data.account!==travelUser)return;
+ const url=livingURL(e.data.avatar);
+ if(url&&url!==livingAvatar){livingAvatar=url;trPin();request()}
+});
+function rfAcceptTravel(v){if(!v||typeof v.worldRevision!=='string'||!Array.isArray(v.events)||!Array.isArray(v.routes)||!v.actor||!Number.isSafeInteger(v.actor.account)||!Number.isFinite(v.server_now))throw Error('Incompatible Treasury travel data');const previous=rfTravel&&JSON.stringify([rfTravel.current,rfTravel.in_transit,rfTravel.balance,rfTravel.enabled,rfTravel.routes.map(x=>[x.id,x.version])]);const next=JSON.stringify([v.current,v.in_transit,v.balance,v.enabled,v.routes.map(x=>[x.id,x.version])]);rfTravel=v;rfTravelClock=v.server_now;rfTravelPerf=performance.now();travelUser=v.actor.account;travelActor={...v.actor};refreshPortrait();travelLedger={schema:RFTravelCore.schema,worldRevision:SURVEY_DATA.revision,events:v.events};hostedLedgerLoaded=true;hostedLedgerStatus='Imperial Treasury · live tickets';$('travel-account').value=travelUser;$('travel-character').value=travelActor.character;trRender();if(officeSite&&previous!==next&&!rfTicketBusy)officePopulate();if(!rfTicketBusy)RF2_refreshOffice();request();}
 const rfLocalLoad=trLoadShared,rfLocalCompute=trStateCompute,rfLocalAvailable=officeAvailable,rfLocalPopulate=officePopulate,rfLocalValidate=officeValidate,rfLocalStart=officeStart,rfLocalSelect=trSelect,rfLocalSnapshot=loadSharedSnapshot;
 trLoadShared=async function(){if(!rfEmbedded){hostedLedgerStatus='Open the Atlas through Reverse Folklore for live travel';return;}if(rfTravelLoading||rfTicketBusy)return;rfTravelLoading=true;try{rfAcceptTravel(await rfAtlasRPC('state'));rfTravelRetry=0;}catch(e){hostedLedgerStatus=rfTravel?'Treasury connection interrupted · last known position':'Connecting to Imperial Treasury…';if(!rfTravel&&rfTravelRetry++<15)setTimeout(trLoadShared,1800);else if(!rfTravel)hostedLedgerStatus='Treasury unavailable · reopen the forum';if(officeSite)$('office-message').textContent=String(e.message);trRender();}finally{rfTravelLoading=false;}};
 trStateCompute=function(){if(!rfEmbedded)return rfLocalCompute();return travelActor?RFTravelCore.state(travelLedger,travelActor,rfNow()):null;};
