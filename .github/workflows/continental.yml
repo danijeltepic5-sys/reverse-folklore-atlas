@@ -1,0 +1,19 @@
+name: Continental player preview
+on:
+  push:
+    branches: [atlas-continental-preview]
+    paths: ['.github/workflows/continental.yml', 'continental/**']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: continental-player-baseline
+          retention-days: 1
+          path: |
+            index.html
+            iae-assets-*.js
