@@ -1,0 +1,153 @@
+// One projected position drives both the cartography and the hit area.
+const dispatch={rows:null,owners:new Map(),places:new Set(),group:[],pending:false,counts:{layouts:0,paints:0},last:null};
+const dispatchTypes={station:'Rail',port:'Harbour',portal:'Gate',land:'Road'};
+function dispatchIndex(){
+ if(dispatch.rows)return dispatch.rows;
+ const terms=officeTerminals(),rows=[];
+ for(const {x,mode} of RF2_nodes){
+  const sites=[];
+  for(const [method,kind] of [['portal','portal'],['ship','port'],['railway','station']]){
+   if(!RF2_ROUTES.some(r=>r.mode===method&&(r.a===x.id||r.b===x.id)))continue;
+   const child=terms.find(t=>t.kind===kind&&RF27_officeDeparture(t,kind)?.id===x.id&&t.id!==8);
+   sites.push({kind,x:child||x,root:x});
+  }
+  if(!sites.length)continue;
+  dispatch.places.add(x.id);
+  rows.push({x,mode,sites,rank:mode==='portal'?0:mode==='ship'?1:x.kind==='station'?3:2});
+ }
+ dispatch.rows=rows.sort((a,b)=>a.rank-b.rank||a.x.id-b.x.id);
+ return dispatch.rows;
+}
+function dispatchPoints(f,focus){
+ dispatch.counts.layouts++;
+ const hits=[],prior=dispatch.owners,owners=new Map();
+ const gap=zoom<1.7?17:zoom<3?25:36;
+ const active=officeSite&&RF27_officeDeparture(officeSite,officeKind)?.id;
+ const rows=dispatchIndex();
+ const chosen=active&&rows.find(a=>a.x.id===active);
+ for(const row of chosen?[chosen,...rows.filter(a=>a!==chosen)]:rows){
+  const {x,sites}=row;
+  const p=civProject(civSurface(...civCoords(x),f.strength),f);
+  if(!p||p[0]<0||p[0]>f.cw||p[1]<0||p[1]>f.ch)continue;
+  let near=null,best=Infinity;
+  for(const q of hits){
+   const dist=(q.p[0]-p[0])**2+(q.p[1]-p[1])**2;
+   if(dist<best&&dist<(gap+(prior.get(x.id)===q.x.id?5:0))**2){best=dist;near=q}
+  }
+  if(near){near.members.push(row);owners.set(x.id,near.x.id);continue}
+  const selected=focus.from===x.id||focus.to===x.id;
+  const shown=active===x.id?({station:'railway',port:'ship',portal:'portal'}[officeKind]||row.mode):row.mode;
+  hits.push({x,p,shown,selected,capital:row.rank===0,minor:row.rank===3,members:[row]});
+ }
+ dispatch.owners=owners;
+ const layer=$('transport-markers');layer.hidden=false;
+ const used=new Set();
+ for(const hit of hits){
+  const row=hit.members[0];let b=row.button;
+  if(!b){
+   b=row.button=document.createElement('button');b.type='button';b.className='dispatch-point';b.dataset.id=hit.x.id;
+   b.addEventListener('click',()=>{if(!b.hidden&&!b._drag)dispatchSelect(b._group[0].sites[0],b._group)});
+   b.onpointerdown=e=>{b._drag=false;b._start=e;pauseSpin();clearPan();try{b.setPointerCapture(e.pointerId)}catch{}};
+   b.onpointermove=e=>{const a=b._start;if(!a||a.pointerId!==e.pointerId||b._drag||Math.hypot(a.clientX-e.clientX,a.clientY-e.clientY)<7)return;
+    b._drag=true;cv.dispatchEvent(new PointerEvent('pointerdown',a));cv.dispatchEvent(new PointerEvent('pointermove',e))};
+   b.onpointerup=b.onpointercancel=()=>{b._start=null};
+   b.onwheel=e=>{e.preventDefault();cv.dispatchEvent(new WheelEvent('wheel',e))};
+   layer.append(b);officeNodes.push(b);
+  }
+  b._group=hit.members;used.add(b);
+  const key=hit.members.map(m=>m.x.id).join('-');
+  if(key!==b._key){
+   b._key=key;b.title=hit.members.map(m=>m.x.name+' · '+m.sites.map(v=>dispatchTypes[v.kind]).join(' / ')).join('  •  ');
+   b.setAttribute('aria-label',b.title);b.dataset.kind=row.sites[0].kind;
+  }
+  const pos='translate3d('+hit.p[0].toFixed(2)+'px,'+hit.p[1].toFixed(2)+'px,0) translate(-50%,-50%)';
+  if(b.style.transform!==pos)b.style.transform=pos;
+  const side=zoom<1.7?'18px':zoom<3?'25px':'36px';
+  if(b.style.width!==side)b.style.width=b.style.height=side;
+  if(b.hidden)b.hidden=false;
+ }
+ for(const b of officeNodes)if(!used.has(b)&&!b.hidden)b.hidden=true;
+ return hits;
+}
+function dispatchSelect(site,group){
+ dispatch.group=group;dispatch.last=group[0].button;
+ officeOpen(site.x,site.kind);
+}
+function dispatchDial(kind){
+ const brass=kind==='station',gate=kind==='portal';
+ let marks='';
+ for(let i=0;i<36;i++)marks+='<path transform="rotate('+i*10+')" d="M0 -26v'+(i%3?2:5)+'"/>';
+ const face=brass?'<path d="M-15 9A18 18 0 1 1 15 9" stroke-width="2"/><path fill="#e79559" d="M-2 2L14 -14L2 3Z"/><circle r="3" fill="currentColor"/><text text-anchor="middle" y="15" font-size="7" stroke="none" fill="currentColor">PSI</text>':gate?'<g class="astrolabe"><ellipse rx="19" ry="8" transform="rotate(35)"/><ellipse rx="19" ry="8" transform="rotate(-35)"/><path d="M0 -20L7 0L0 20L-7 0Z"/><circle r="4" fill="#efc9ff"/></g>':'<path d="M0 -20L4 -4L18 0L4 4L0 20L-4 4L-18 0L-4 -4Z"/><path fill="#fff2ce" d="M0 -20L4 -4L0 0L-4 -4Z"/><circle r="2"/>';
+ return '<svg viewBox="-32 -32 64 64" aria-hidden="true" stroke="currentColor" fill="none"><circle r="30" stroke-width="2"/><circle r="27"/>'+marks+face+'</svg>';
+}
+function dispatchBuild(root,kind){
+ const d=$('transport-popup'),body=$('office-body');
+ let head=$('dispatch-head');
+ if(!head){
+  head=document.createElement('div');head.id='dispatch-head';
+  head.innerHTML='<span id="dispatch-dial"></span><div id="dispatch-address"></div>';
+  body.prepend(head);$('dispatch-address').append($('office-kicker'),$('office-title'));
+  const nav=document.createElement('div');nav.id='dispatch-nav';head.after(nav);
+  d.setAttribute('role','dialog');d.setAttribute('aria-labelledby','office-title');
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&officeSite){officeClose();dispatch.last?.focus({preventScroll:true})}});
+ }
+ $('dispatch-dial').innerHTML=dispatchDial(kind);
+ const nav=$('dispatch-nav');nav.replaceChildren();
+ const here=dispatchIndex().find(r=>r.x.id===root?.id);
+ const group=dispatch.group.includes(here)?dispatch.group:here?[here]:[];
+ const add=(label,fn,on=false)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;b.setAttribute('aria-pressed',String(on));nav.append(b)};
+ if(here){
+  for(const site of here.sites)add(dispatchTypes[site.kind],()=>{if(site.kind!==officeKind)dispatchSelect(site,group)},site.kind===kind);
+  if(!officeTerminal(root))add('Registers',()=>destinationOpen(root.id));
+  if(root.id===2){const port=dispatchIndex().find(r=>r.x.id===48);if(port)add('Docks',()=>dispatchSelect(port.sites[0],[port,here]))}
+  if(group.length>1){
+   const list=document.createElement('select');list.setAttribute('aria-label','Nearby stops');list.add(new Option('Nearby · '+(group.length-1),''));
+   for(const r of group)if(r!==here)list.add(new Option(r.x.name,r.x.id));
+   list.onchange=()=>{const row=group.find(r=>r.x.id===+list.value);if(row)dispatchSelect(row.sites[0],group)};
+   nav.append(list);
+  }
+ }
+ $('office-routes').scrollTop=0;
+}
+function officeOpen(site,kind){
+ if(!site)return;
+ RF26_closeTicket();steadyInspect();destinationClose();atlasHide();
+ document.querySelectorAll('.rf2-expanded').forEach(e=>e.classList.remove('rf2-expanded'));
+ const d=$('transport-popup');
+ officeSite=site;officeKind=kind;officeShown=false;officeKey='';officeSelected='';
+ d.hidden=true;d.dataset.kind=kind;$('office-message').textContent='';
+ const root=RF27_officeDeparture(site,kind),pos=trCoords(root);
+ dispatchBuild(root,kind);officePopulate();pauseSpin();
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches||!$('motion').checked;
+ dispatch.pending=true;
+ if(pos){
+  const narrow=$('view').clientWidth<840;
+  const z=Math.max(zoom,8.7);
+  edgeCinematic=$('camera').value==='horizon';cameraManualTilt=false;
+  omniDirection[0]=0;omniDirection[1]=-1;
+  zoomAnchor={world:civDirection(...pos),radius:Math.hypot(...civSurface(...pos,$('relief').checked?Number($('strength').value):0)),
+   x:narrow?0:-.12,y:narrow?.245:0,start:Math.log(zoom),end:Math.log(z),center:false,flightGain:0,flightStart:reduce?null:performance.now()};
+  targetZoom=z;if(reduce)zoom=z;
+ }
+ request();
+}
+function officeDraw(){
+ if(!officeSite||!dispatch.pending)return;
+ if(zoomAnchor?.flightStart!=null||Math.abs(Math.log(zoom/targetZoom))>.009){request();return}
+ if(zoomAnchor&&cameraMoving){request();return}
+ dispatch.pending=false;officeShown=true;
+ const d=$('transport-popup');d.hidden=false;
+ $('view').classList.add('dispatch-open');$('office-close').focus({preventScroll:true});
+}
+function officeClose(){
+ if(dispatch.pending)steadyInspect();
+ dispatch.pending=false;officeSite=null;officeShown=false;officeKey='';$('transport-popup').hidden=true;
+ $('view').classList.remove('dispatch-open');request();
+}
+function dispatchMetal(c,w,h){
+ const x=w*(.5+.42*fxLight[0]),y=h*(.5-.42*fxLight[1]);
+ const shine=c.createRadialGradient(x,y,0,x,y,Math.max(w,h)*.76);
+ const daylight=!$('terminator').checked||fxLight[2]>0;
+ const colors=daylight?['#fffbe0','#ffe293','#a8783c','#f6daa1','#977044']:['#f8edc9','#c6b08e','#746a61','#b49771','#635f60'];
+ [0,.16,.4,.55,1].forEach((k,i)=>shine.addColorStop(k,colors[i]));return shine;
+}
