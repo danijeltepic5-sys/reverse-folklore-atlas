@@ -8,12 +8,17 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
+      - run: |
+          python continental/build.py
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python continental/check.py
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: continental-player-baseline
-          retention-days: 1
-          path: |
-            index.html
-            iae-assets-*.js
+          name: continental-review
+          retention-days: 7
+          path: screens/
