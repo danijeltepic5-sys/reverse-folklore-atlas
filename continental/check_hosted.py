@@ -3,6 +3,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 subprocess.run(['python','continental/hosted.py'],check=True)
 subprocess.run(['python','continental/points.py'],check=True)
+subprocess.run(['python','continental/meridian.py'],check=True)
 out=Path('screens');out.mkdir(exist_ok=True)
 domain='https://danijeltepic5-sys.github.io/reverse-folklore-atlas/'
 forum='https://reverse-folklore.forumotion.me/forum'
@@ -16,7 +17,7 @@ window.addEventListener('message',e=>{
  server_now:Date.now(),current,actor,enabled:false,in_transit:false,balance:0,routes:[],
  events:[{id:'registry-anchor',actor,kind:'origin',system:'registry-origin',at:Date.now()-1,to:current}]}},e.origin);
 });</script><iframe src='"""+domain+"""?shared=1&embed=stage&v=3'></iframe>"""
-shell=shell.replace('<iframe src=', '<script>window._userdata={session_logged_in:1,user_id:7001,avatar:"https://reverse-folklore.forumotion.me/test.png"}</script><script>'+Path('continental/portrait.js').read_text()+'</script><iframe id="rf-atlas-frame" src=')
+shell=shell.replace('<iframe src=', '<script>window._userdata={session_logged_in:1,user_id:7001,username:"Admin",avatar:"https://reverse-folklore.forumotion.me/test.png"}</script><script>'+Path('continental/portrait.js').read_text()+'</script><iframe id="rf-atlas-frame" src=')
 def serve(route):
  u=route.request.url
  if u==forum.replace('/forum','/test.png'):return route.fulfill(body='<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="15" fill="orange"/></svg>',content_type='image/svg+xml')
@@ -52,7 +53,12 @@ with sync_playwright() as p:
    frame.locator('#office-close').click()
    frame.locator('#ct-locate').click()
    frame.wait_for_function("()=>Math.abs(__atlasReadState().zoom-8)<.001")
-   assert frame.locator('.dispatch-point[data-id="2"]').evaluate("b=>b.offsetWidth===44")
+   assert frame.locator('.dispatch-point[data-id="2"]').evaluate("b=>b.offsetWidth===48&&getComputedStyle(b,'::before').width==='25px'")
+   assert frame.locator('.living-name').first.text_content()=='Admin'
+   assert frame.locator('.living-face').first.evaluate('b=>b.offsetWidth===44')
+   if w>600:
+    frame.locator('.dispatch-point[data-id="2"]').hover()
+    frame.wait_for_function('''()=>getComputedStyle(document.querySelector('.dispatch-point[data-id="2"]'),'::before').filter!=='none' ''')
    press(frame.locator('.dispatch-point[data-id="2"]'))
    frame.wait_for_function("()=>dispatchState().open")
    assert frame.locator('#office-begin').is_disabled()

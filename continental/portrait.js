@@ -29,7 +29,9 @@
   if(e.origin!==atlas||e.data?.type!=='rf-atlas-portrait-request')return;
   const f=document.getElementById('rf-atlas-frame'),user=window._userdata,id=Number(user?.user_id);
   if(!f||f.contentWindow!==e.source||!f.src.startsWith(atlas+'/reverse-folklore-atlas/')||!(id>0)||id!==e.data.account||!Number(user.session_logged_in))return;
-  const avatar=await find(user,id);
-  if(avatar&&id===Number(window._userdata?.user_id)&&f.contentWindow===e.source)e.source.postMessage({type:'rf-atlas-portrait',account:id,avatar},atlas);
+  const username=String(user.username||document.querySelector('a[href*="logout"]')?.textContent.match(/\[\s*(.*?)\s*\]/)?.[1]||'').trim().slice(0,80);
+  if(username)e.source.postMessage({type:'rf-atlas-portrait',account:id,username},atlas);
+  const avatar=await find(user,id).catch(()=>'');
+  if(avatar&&id===Number(window._userdata?.user_id)&&f.contentWindow===e.source)e.source.postMessage({type:'rf-atlas-portrait',account:id,avatar,username},atlas);
  });
 })();
