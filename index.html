@@ -615,27 +615,12 @@ html.rf-stage-embed #iae-lab #ct-panel{right:0;transform:none}
 #iae-lab #view #civ-markers .civ-pin:is(:hover,:focus-visible,:active) .civ-medallion{translate:0 -5px;filter:brightness(1.35) drop-shadow(0 0 5px #ffdc84)!important}
 #iae-lab #view #destination-dialog #destination-card,#iae-lab #view #rf2-ticket{background:linear-gradient(150deg,#233c32,#101f1c);border:1px solid #b69a65;color:#f1dfba}
 @media(prefers-reduced-motion:reduce){#iae-lab #view #civ-markers .civ-pin .civ-medallion{transition:none;translate:none!important}}
-</style><style id="charter-picker">
+</style><style id="charter-links">
+#iae-lab #ct-dock a.ct-start{display:block;box-sizing:border-box;padding:10px 12px;background:linear-gradient(135deg,#6a2937,#351c25);border:1px solid #cdac70;border-radius:7px;color:#ffe1aa;box-shadow:0 3px 12px #0008,inset 0 0 0 3px #16161270;text-align:center;text-decoration:none;font:600 14px Georgia,serif;cursor:pointer}
+#iae-lab #ct-dock a.ct-start:is(:hover,:focus-visible){color:#fff4d7;border-color:#ffe1aa;filter:brightness(1.2)}
 #iae-lab #ct-path{max-width:32vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#iae-lab #ct-panel #ct-route{display:block;width:100%;margin:8px 0}
-#iae-lab #origin-book{box-sizing:border-box;width:min(510px,94vw);max-height:93vh;max-height:93dvh;margin:auto;overflow:auto;border:1px solid #c4a062;border-radius:12px;padding:clamp(14px,3vw,25px);color:#f8e9ca;background:radial-gradient(ellipse at top,#29483a99,transparent 65%),linear-gradient(120deg,#121e1b,#101416),#131d1b;box-shadow:inset 0 0 0 5px #101916,inset 0 0 0 6px #95774f80,0 10px 45px #000b;text-align:center;font:15px/1.4 Georgia,serif;touch-action:pan-y}
-#iae-lab #origin-book:not([open]){display:none!important}
-#origin-book::backdrop{background:#030809a8}
-#iae-lab #origin-book h2{font:normal clamp(22px,4vw,28px) Georgia;color:#ffedcc;margin:4px 0 12px}
-#iae-lab #origin-book small{color:#d8b57d;display:block;letter-spacing:2px;font:11px Georgia;text-transform:uppercase;margin:10px 0 6px}
-#iae-lab #origin-book :is(button,a){box-sizing:border-box;display:block;padding:9px 3px;min-height:44px;line-height:1.2;border-radius:5px;background:#192b26;color:#f5e5c6;border:1px solid #967d56;font:15px Georgia;cursor:pointer;box-shadow:none;text-decoration:none}
-#iae-lab #origin-book button:is(:hover,:focus-visible,[aria-pressed=true]){border-color:#f7d695;background:linear-gradient(130deg,#813947,#411a26);color:#fff2cf;outline-offset:2px}
-#iae-lab #origin-book button[aria-pressed=true]{outline:1px solid #e4bc74}
-#iae-lab #origin-book button:disabled{opacity:.55;cursor:default}
-#iae-lab #origin-book .origin-options{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:13px}
-#iae-lab #origin-book .origin-options span{display:block;color:#f0cd8e;font-size:24px;margin:3px 0 6px}
-#iae-lab #origin-book #origin-record{padding:12px 4px;margin:12px 0;border-block:1px solid #856941;color:#ffe3ae;font:18px Georgia}
-#iae-lab #origin-book #origin-note{font:14px/1.4 Georgia;color:#ddd5bf;margin:10px auto;max-width:390px}
-#iae-lab #origin-book .origin-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:7px}
-#iae-lab #origin-book .origin-actions>*{flex:1 1 115px}
-#iae-lab #origin-book #origin-save{background:#5b2231}
-#iae-lab #origin-book [hidden],#iae-lab #ct-path[hidden]{display:none!important}
-@media(max-width:530px){#iae-lab #ct-dock #ct-locate{max-width:31vw}#iae-lab #ct-dock #ct-path{max-width:36vw}#iae-lab #ct-dock>button{padding-inline:6px;font-size:12px}}
+#iae-lab #ct-panel #ct-route{width:100%;margin:8px 0;white-space:normal}
+@media(max-width:530px){#iae-lab #ct-dock #ct-locate{max-width:31vw}#iae-lab #ct-dock #ct-path{max-width:36vw;padding:10px 6px;font-size:12px}#iae-lab #ct-dock>button{padding-inline:6px}}
 </style>
 </head><body><main id="iae-lab"><header><h1>Imperial Atlas</h1><small>Royal Cartographic Office · Continental Survey</small></header><div class="view" id="view"><div id="passage-progress" hidden><div id="passage-endpoints"><span id="passage-from"></span><span id="passage-to"></span></div><div id="passage-track" role="progressbar" aria-label="Journey progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="passage-well"><div id="passage-fill"></div></div></div><div id="passage-meta"><span id="passage-percent"></span><span id="passage-eta"></span></div><div id="passage-weather"></div></div><button id="atlas-travel-chip" type="button">◆ Character location</button><div id="travel-pin" hidden></div><div id="transport-markers" hidden></div><aside id="transport-popup" aria-label="Local transport" hidden><div id="office-body"><button id="office-close" type="button" aria-label="Close transport">×</button><div id="office-kicker"></div><h3 id="office-title"></h3><p id="office-status"></p><div id="office-routes"></div><button id="office-begin" type="button" disabled>Begin journey</button><a id="office-post" target="_blank" rel="noopener noreferrer" hidden>Roleplay here ↗</a><p id="office-message" role="status"></p></div></aside><div id="orbit-stars" aria-hidden="true"><span class="carina-shimmer glow-west"></span><span class="carina-shimmer gloss-east"></span><span class="carina-shimmer glow-south"></span><span class="carina-focus-shade"></span></div><canvas id="cv" tabindex="0" aria-label="Rotatable spherical planet. Drag or use arrow keys to rotate. Scroll or use plus and minus to zoom."></canvas><section id="city-atlas" aria-label="Local atlas" hidden><header><button id="city-close" type="button">← Planet</button><button id="city-parent" type="button">↑ Parent</button><h2 id="city-title"></h2><a id="city-forum" target="_blank" rel="noopener noreferrer">Enter forum ↗</a></header><div id="city-weather"></div><p id="city-caption"></p><div class="city-layout"><div id="city-map"></div><aside><h3>Registered locations</h3><div id="city-places"></div><div id="city-detail"></div></aside></div></section><section id="destination-dialog" role="region" aria-labelledby="destination-name" hidden><div id="destination-pointer" aria-hidden="true"></div><article id="destination-card"><div id="destination-hero"><img id="destination-cover" alt="" hidden><span id="destination-emblem" aria-hidden="true">✦</span><span id="destination-cover-credit">Location artwork</span><button id="destination-close" type="button" aria-label="Close location">×</button><div id="destination-heading"><div id="destination-kind"></div><h2 id="destination-name"></h2></div></div><div id="destination-ticker" role="region" tabindex="0" aria-label="Local information ticker; focus to pause"><div id="destination-ticker-track"></div></div><div id="destination-content"><div class="destination-row"><h3 id="destination-section-title">Theme registers</h3><span id="destination-count"></span></div><p id="destination-status" role="status"></p><div id="destination-belt" tabindex="0" role="region" aria-label="Roleplay themes; swipe or use arrow keys"></div><div id="destination-districts" hidden><div class="destination-row"><h3>Explore within</h3><span class="destination-small">Locations & institutions</span></div><div id="destination-children"></div></div><details id="destination-description" hidden><summary>About this location</summary><p></p></details></div><footer id="destination-footer"><button id="destination-travel" type="button">Carriage / foot</button><button id="destination-back" type="button" hidden>← Registers</button><a id="destination-new" target="_blank" rel="noopener noreferrer" hidden>✦ Create a theme</a><a id="destination-forum" target="_blank" rel="noopener noreferrer" hidden>Open forum ↗</a><a id="destination-interactive" target="_blank" rel="noopener noreferrer" hidden>Interactive city ↗</a><button id="destination-map" type="button" hidden>Local map</button><button id="destination-parent" type="button" hidden>↑ Parent</button><button id="destination-manage" type="button" hidden>Manage</button></footer></article></section>
 
@@ -3438,91 +3423,28 @@ continentalPlan($('rf2-ticket'));
  document.addEventListener('keydown',e=>{if(e.key==='Escape')panel(false)});
 
  $('ct-locate').onclick=()=>{panel(false);if(!current)return;officeClose();destinationClose();RF26_closeTicket();trLocate();follow=!!trip};
- // The signed-in travel state determines eligibility and the saved register.
- const path=RF2_node('button','','Choose class'),route=RF2_node('button','','Choose your path');
- path.id='ct-path';route.id='ct-route';path.type=route.type='button';
+ // The forum page owns class selection and returns in the same tab to /forum#rf-start.
+ const startPage=DEST_FORUM+'/h2-start-game';
+ const path=RF2_node('a','ct-start','Start game'),route=RF2_node('a','ct-start','Choose your path');
+ path.id='ct-path';route.id='ct-route';
+ for(const link of [path,route]){link.target='_top';link.href=startPage}
  dock.insertBefore(path,$('ct-world'));$('ct-report').after(route);
- const book=document.createElement('dialog');book.id='origin-book';book.setAttribute('aria-labelledby','origin-heading');
- book.innerHTML='<small>Imperial Registry</small><h2 id="origin-heading">Choose your class</h2><div id="origin-fields"><div class="origin-options" id="origin-classes" role="group" aria-label="Class"></div><small>Starting kingdom</small><div class="origin-options" id="origin-realms" role="group" aria-label="Kingdom"></div></div><div id="origin-record" aria-live="polite"></div><p id="origin-note" role="status"></p><div class="origin-actions"><button id="origin-back">Later</button><button id="origin-focus">Show on map</button><a id="origin-link" target="_blank" rel="noopener noreferrer">Open register ↗</a><button id="origin-save">Confirm start</button></div>';
- view.append(book);
- const codes={witch:'Witch',knight:'Knight',civilian:'Civilian'},entries={witch:4,knight:5,civilian:3};
- let account=0,code='',kingdom='',known='',connected=false,probe='',pending='',message='',asked=false;
- const saved=()=>rfTravel?.origin||null;
- const allowed=()=>rfEmbedded&&rfTravel?.canChooseOrigin===true&&!saved()&&rfWorldReady();
- function choice(){
-  const c=saved()?.code||code,k=saved()?.kingdom||kingdom,r=charterRealms.find(x=>x.key===k);
-  if(!r||!Object.hasOwn(codes,c))return null;
-  const id=k==='lumenaria'?entries[c]:k==='nortfall'?24:28;
-  if(saved()&&(saved().site!==r.site||saved().location!==id))return null;
-  return {c,k,r,stop:civLocation(id)};
- }
- function option(group,key,label,icon){
-  const b=RF2_node('button','',label);b.type='button';b.dataset.value=key;
-  if(icon)b.prepend(RF2_node('span','',icon));
-  b.onclick=()=>{if(pending)return;if(group==='classes')code=key;else kingdom=key;message='';paintPath()};
-  $('origin-'+group).append(b);
- }
- for(const [k,v] of Object.entries(codes))option('classes',k,v,{witch:'☾',knight:'♞',civilian:'⚜'}[k]);
- for(const r of charterRealms)option('realms',r.key,r.label);
- function paintPath(){
-  const s=saved(),q=choice(),locked=rfTravel?.canChooseOrigin===false&&!s;
-  $('origin-heading').textContent=s?'Your starting register':locked?'Explore starting paths':'Choose your class';
-  $('origin-fields').hidden=!!s;
-  for(const b of book.querySelectorAll('[data-value]')){
-   b.disabled=!!pending;b.setAttribute('aria-pressed',String([code,kingdom].includes(b.dataset.value)));
-  }
-  $('origin-record').textContent=q?codes[q.c]+' · '+q.r.label+' — '+q.stop.name:'Select a class and kingdom to see your starting register.';
-  $('origin-link').hidden=!q;if(q)$('origin-link').href=q.stop.url;
-  $('origin-focus').hidden=!q;$('origin-focus').disabled=!!pending;
-  $('origin-save').hidden=!allowed()||!connected;$('origin-save').disabled=!q||!!pending;
-  $('origin-back').textContent=s||locked?'Close':'Later';
-  $('origin-note').textContent=message||(s?'Your starting register stays here as you travel.':locked?'You have already travelled. Preview the paths below without changing your position.':!rfEmbedded?'Preview only. Open the Atlas on the forum to confirm a start.':!rfTravel?'Sign in through the forum to confirm your start.':!rfWorldReady()?'Waiting for the current world map.':!connected?'Preview only. The forum’s Atlas Charter connection is unavailable.':'You can confirm once before your first trip. Class approval and rewards are separate.');
- }
- function openPath(){panel(false);pauseSpin();paintPath();if(!book.open)book.showModal()}
- path.onclick=route.onclick=openPath;
- $('origin-back').onclick=()=>book.close();
- $('origin-focus').onclick=()=>{const q=choice();if(q){book.close();follow=false;civFocus(q.r.site)}};
- function sendPath(action,token){
-  window.parent.postMessage({type:'rf-atlas-charter-v1',action,token,account,code,kingdom},DEST_FORUM)
- }
- $('origin-save').onclick=()=>{
-  if(!connected||pending||!allowed()||!choice())return;
-  const token=pending=crypto.randomUUID();message='Waiting for forum confirmation…';paintPath();sendPath('save',token);
-  setTimeout(()=>{if(pending===token){pending='';message='Confirmation timed out. Checking the Registry…';paintPath();trLoadShared()}},45000)
- };
- window.addEventListener('message',e=>{
-  const d=e.data;if(!rfEmbedded||e.source!==window.parent||e.origin!==DEST_FORUM||d?.type!=='rf-atlas-charter-result-v1'||!account||d.account!==account)return;
-  if(probe&&d.token===probe&&d.status==='existing'){if(book.open)book.close();return}
-  if(probe&&d.token===probe&&d.status==='available'){connected=true;paintPath();return}
-  if(!pending||d.token!==pending)return;
-  pending='';
-  message=({saved:'Start confirmed. Refreshing your Atlas…',cancel:'Nothing was saved.',locked:'Checking your existing travel record…',registry:'Registry Core needs support for travel_origin.'})[d.status]||'Could not verify your choice. Check the Registry and retry.';
-  paintPath();if(d.status!=='cancel')trLoadShared();
- });
+ const classes={witch:'Witch',knight:'Knight',civilian:'Civilian'};
+ let lastPath='';
  function syncPath(){
-  const id=rfTravel?.actor?.account||0;
-  if(account!==id){account=id;known=code=kingdom=message=probe=pending='';connected=asked=false;if(book.open)book.close()}
-  const s=saved(),key=JSON.stringify([account,s,rfTravel?.canChooseOrigin,!!rfTravel&&rfWorldReady()]);
-  if(known===key)return;
-  const justSaved=!!known&&!!s&&!!code;
-  known=key;
-  if(s){message=pending='';if(justSaved&&!rfTravel.in_transit&&rfTravel.current?.id===s.site)civFocus(s.site)}
-  path.hidden=false;
-  path.textContent=s?(codes[s.code]||'My path'):rfTravel?.canChooseOrigin===false?'Classes':'Choose class';
-  route.textContent=s?'Open starting register':rfTravel?.canChooseOrigin===false?'Explore starting paths':'Choose your path';
-  if(allowed()){
-   probe=crypto.randomUUID();sendPath('check',probe);
-   for(const ms of [1500,5000])setTimeout(()=>{if(!connected&&allowed())sendPath('check',probe)},ms);
-   const key='rf-path-seen-'+account;
-   let seen=false;try{seen=sessionStorage.getItem(key)==='1'}catch{}
-   if(!seen&&!asked&&!book.open&&!officeSite&&!destinationId&&!cityCurrent&&!surveyOpen){
-    asked=true;try{sessionStorage.setItem(key,'1')}catch{}
-    openPath();
-   }
+  const s=rfTravel?.origin,locked=rfTravel?.canChooseOrigin===false;
+  const key=[rfTravel?.actor?.account,s?.code,s?.location,s?.site,s?.kingdom,locked].join('|');
+  if(lastPath===key)return;
+  lastPath=key;
+  const place=s&&civLocation(s.location);
+  const valid=place&&place.parent===s.site&&charterOrigin(s.kingdom)?.id===s.site&&Object.hasOwn(classes,s.code)&&destURL(place.url,place.url.includes('/t')?'topic':'forum');
+  const title=valid?classes[s.code]+' · '+place.name:locked?'View classes · Your existing journey is preserved':'Choose your class and starting kingdom';
+  for(const link of [path,route]){
+   link.href=valid?place.url:startPage;link.title=title;link.setAttribute('aria-label',title);
   }
-  paintPath();
+  path.textContent=valid?classes[s.code]:locked?'Classes':'Start game';
+  route.textContent=valid?'Open register · '+place.name:locked?'View classes':'Choose your path';
  }
-
  function sync(){
   syncPath();
   const state=trState();
